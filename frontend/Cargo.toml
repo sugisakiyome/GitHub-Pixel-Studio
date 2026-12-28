@@ -1,0 +1,9 @@
+[package]
+name = "github-pixel-studio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+leptos.workspace = true
+pixel-core.workspace = true
+contribution-core.workspace = true

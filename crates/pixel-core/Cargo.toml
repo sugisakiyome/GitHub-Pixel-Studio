@@ -1,0 +1,4 @@
+[package]
+name = "pixel-core"
+version.workspace = true
+edition.workspace = true
