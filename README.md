@@ -1,21 +1,58 @@
 # GitHub Pixel Studio
 
-Make Your GitHub Contributions Art.
+**Make Your GitHub Contributions Art.**
 
-A Rust/WASM contribution graph pixel editor. The project is currently in Phase 1, beginning with the workspace and editor foundation.
+A client-side Rust/WASM pixel editor for GitHub contribution calendars.
 
-## Development
+## Phase 1 — editor
 
-Install the stable Rust toolchain, the WebAssembly target, and Trunk.
+The editor supports:
+
+- Pencil, eraser, four-connected fill, color picker, line, rectangle, ellipse and pan.
+- Five contribution intensity levels, stroke-level undo/redo, clear, zoom and fit.
+- Mouse and touch drawing, two-finger zoom and pan.
+- Current or selected calendar year, last 52 weeks and a date-free simulation.
+- Transparent layers with selection, visibility, naming, reordering and deletion.
+- A synchronized contribution preview, date/level inspection, automatic local saving, and versioned JSON import/export.
+
+Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub account integration and commit generation are planned for later phases.
+
+## Run locally
+
+Install stable Rust, the WebAssembly target and Trunk.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked
-cargo test --workspace
 cd frontend
 trunk serve
 ```
 
-Open the local URL printed by Trunk. The initial screen is a static foundation preview; editing tools and calendar mapping are the next milestones.
+Open the local URL provided by Trunk. Create artwork directly on the grid and use **Export project** to download a portable JSON document.
 
-See [architecture and roadmap](docs/architecture.md) and [development progress](docs/progress.md).
+To produce a static release bundle, run `trunk build --release` in `frontend`.
+
+## Keyboard shortcuts
+
+| Action | Key |
+|---|---|
+| Pencil / Eraser / Fill / Picker | P / E / F / I |
+| Line / Rectangle / Circle / Pan | L / R / C / H |
+| Contribution level | 0–4 |
+| Undo / Redo | Ctrl or Cmd + Z / Shift + Z |
+| Save locally | Ctrl or Cmd + S |
+| Pan temporarily | Space + drag |
+| Zoom | Mouse wheel |
+| Cancel stroke | Escape |
+
+## Development
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build -p github-pixel-studio --target wasm32-unknown-unknown --release --locked
+```
+
+- [Architecture and roadmap](docs/architecture.md)
+- [Development progress and verification](docs/progress.md)
