@@ -1,5 +1,5 @@
 use contribution_core::{Calendar, Range};
-use pixel_core::{Layers, Level, Point, Shape, line, shape_points};
+use pixel_core::{Layers, Level, PixelArt, Point, Shape, line, shape_points};
 use serde::{Deserialize, Serialize};
 
 const HISTORY_LIMIT: usize = 100;
@@ -63,6 +63,16 @@ impl Project {
         )?;
         self.range = range;
         Ok(())
+    }
+
+    pub fn add_generated(
+        &mut self,
+        name: &str,
+        art: &PixelArt,
+        transparent_empty: bool,
+    ) -> Result<(), &'static str> {
+        let mask = self.calendar().mask();
+        self.layers.add_art(name, art, &mask, transparent_empty)
     }
 }
 
@@ -135,6 +145,23 @@ impl Session {
         self.edit(|current| *current = project)
     }
 
+    /// Applying a generated layer is one atomic history entry. Errors leave the
+    /// project and all history stacks untouched.
+    pub fn apply_generated(
+        &mut self,
+        name: &str,
+        art: &PixelArt,
+        transparent_empty: bool,
+    ) -> Result<(), &'static str> {
+        if self.pending.is_some() {
+            return Err("finish the current stroke first");
+        }
+        let mut next = self.project.clone();
+        next.add_generated(name, art, transparent_empty)?;
+        self.replace(next);
+        Ok(())
+    }
+
     pub fn undo(&mut self) -> bool {
         if !self.can_undo() {
             return false;
@@ -189,6 +216,37 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generated_layer_is_atomic_and_roundtrips() {
+        let mut session = Session::new(Project::new(Range::Simulation).unwrap());
+        let original = session.project.clone();
+        let mut art = PixelArt::new(52, 7).unwrap();
+        let point = Point { x: 4, y: 3 };
+        art.set(point, Level::High);
+        session
+            .apply_generated("Generated text", &art, true)
+            .unwrap();
+        assert_eq!(session.project.layers.len(), 2);
+        assert_eq!(
+            session.project.layers.composite().get(point),
+            Some(Level::High)
+        );
+        assert_eq!(
+            Project::decode(&session.project.encode().unwrap()).unwrap(),
+            session.project
+        );
+        assert!(session.undo());
+        assert_eq!(session.project, original);
+        assert!(session.redo());
+        let before = session.project.clone();
+        assert!(
+            session
+                .apply_generated("Invalid", &PixelArt::new(2, 2).unwrap(), false)
+                .is_err()
+        );
+        assert_eq!(session.project, before);
+    }
 
     #[test]
     fn stroke_is_one_transaction_and_redo_is_invalidated() {

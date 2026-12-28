@@ -4,7 +4,7 @@
 
 A client-side Rust/WASM pixel editor for GitHub contribution calendars.
 
-## Phase 1 — editor
+## Editor and generators
 
 The editor supports:
 
@@ -14,6 +14,10 @@ The editor supports:
 - Current or selected calendar year, last 52 weeks and a date-free simulation.
 - Transparent layers with selection, visibility, naming, reordering and deletion.
 - A synchronized contribution preview, date/level inspection, automatic local saving, and versioned JSON import/export.
+- Local PNG, JPEG and WebP import with nearest-neighbor resizing, grayscale conversion, adjustable fit, scale, brightness, contrast and five-level color mapping.
+- Nearest-level quantization, Floyd–Steinberg, ordered Bayer 4×4 dithering and configurable binary threshold.
+- Original 5×7 bitmap text with uppercase, lowercase, numerals and common symbols, spacing and full-week alignment.
+- Eleven original templates covering symbols, flowers, faces, animals, characters and geometric patterns, including repeatable motifs.
 
 Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub account integration and commit generation are planned for later phases.
 
@@ -29,6 +33,10 @@ trunk serve
 ```
 
 Open the local URL provided by Trunk. Create artwork directly on the grid and use **Export project** to download a portable JSON document.
+
+Use **Image**, **Text** or **Patterns** in the top toolbar to open a generator. Adjust settings and review both the generated layer and the expected combined canvas. **Add as layer** inserts a new editable top layer in one undoable operation. Empty levels can be transparent or explicitly clear the underlying contribution intensity.
+
+Image decoding happens in the browser and is limited to 10 MiB per file, 16,777,216 decoded pixels and 8192 pixels on either axis. Transparent source pixels, padding and unavailable dates are empty. Project JSON stores generated levels and layers rather than the original image file.
 
 To produce a static release bundle, run `trunk build --release` in `frontend`.
 

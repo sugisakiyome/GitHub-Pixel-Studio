@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
+pub mod generators;
+
 pub const MAX_PIXELS: usize = 1_048_576;
 pub const MAX_LAYERS: usize = 16;
 
@@ -282,6 +284,50 @@ impl Layers {
         );
         self.active = at;
         true
+    }
+
+    /// Add generated artwork above the existing layers, preserving the date mask.
+    /// Empty levels may be opaque (for an exact image conversion) or transparent.
+    pub fn add_art(
+        &mut self,
+        name: &str,
+        art: &PixelArt,
+        mask: &[bool],
+        transparent_empty: bool,
+    ) -> Result<(), &'static str> {
+        if self.layers.len() >= MAX_LAYERS {
+            return Err("layer limit reached");
+        }
+        if !valid_name(name)
+            || art.width() != self.width
+            || art.height() != self.height
+            || mask.len() != art.pixels().len()
+        {
+            return Err("generated artwork does not match the canvas");
+        }
+        if art
+            .pixels()
+            .iter()
+            .zip(mask)
+            .any(|(&level, &valid)| !valid && level != Level::Empty)
+        {
+            return Err("generated artwork contains an unavailable date");
+        }
+        let pixels = art
+            .pixels()
+            .iter()
+            .zip(mask)
+            .map(|(&level, &valid)| {
+                (valid && (!transparent_empty || level != Level::Empty)).then_some(level)
+            })
+            .collect();
+        self.layers.push(Layer {
+            name: name.trim().into(),
+            visible: true,
+            pixels,
+        });
+        self.active = self.layers.len() - 1;
+        Ok(())
     }
 
     pub fn remove_active(&mut self) -> bool {
@@ -666,5 +712,35 @@ mod tests {
             &[Level::Empty, Level::Medium, Level::Empty]
         );
         assert!(remapped.mask_is_clean(&[false, true, true]));
+    }
+
+    #[test]
+    fn adding_generated_art_preserves_transparency_and_mask_atomically() {
+        let mut layers = Layers::new(3, 1).unwrap();
+        let mask = [true, true, false];
+        layers.paint(Point { x: 0, y: 0 }, Some(Level::High), &mask);
+        let art =
+            PixelArt::from_pixels(3, 1, vec![Level::Empty, Level::Max, Level::Empty]).unwrap();
+        layers.add_art("Text", &art, &mask, true).unwrap();
+        assert_eq!(
+            layers.composite().pixels(),
+            &[Level::High, Level::Max, Level::Empty]
+        );
+        layers.add_art("Image", &art, &mask, false).unwrap();
+        assert_eq!(
+            layers.composite().pixels(),
+            &[Level::Empty, Level::Max, Level::Empty]
+        );
+        assert!(layers.mask_is_clean(&mask));
+        let invalid =
+            PixelArt::from_pixels(3, 1, vec![Level::Empty, Level::Max, Level::High]).unwrap();
+        let previous = layers.clone();
+        assert!(layers.add_art("Invalid", &invalid, &mask, true).is_err());
+        assert_eq!(layers, previous);
+        while layers.len() < MAX_LAYERS {
+            layers.add_art("Generated", &art, &mask, true).unwrap();
+        }
+        assert!(layers.add_art("Too many", &art, &mask, true).is_err());
+        assert_eq!(layers.len(), MAX_LAYERS);
     }
 }

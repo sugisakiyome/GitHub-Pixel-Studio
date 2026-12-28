@@ -1,6 +1,6 @@
 # GitHub Pixel Studio — Phase 0 架构设计与调研
 
-状态：Phase 0 调研完成，架构已确认。Phase 1 核心编辑器已完成，原生测试、WASM、Trunk Release 构建及浏览器交互验收通过。
+状态：Phase 0 架构已确认。Phase 1 核心编辑器与 Phase 2 图片处理、文字生成及模板库已实现并通过原生、WASM、Trunk Release 和浏览器验收。
 
 ## 1. 环境与证据
 
@@ -120,4 +120,4 @@ Phase 5：响应式及移动端交互、性能 profiling、可访问性、错误
 
 ## 8. 确认门槛
 
-建议确认 CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略。Phase 0 已完成源码/官方文档调研和架构设计。Phase 1 已实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。编辑器仅保存图案项目，不生成或推送贡献历史。实际验证结果记录于 progress.md。
+CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略已经确认。Phase 0 完成调研和架构设计。Phase 1 实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。Phase 2 增加独立 image-processing crate 和 pixel-core 的位图文字/图案模块，三个生成器通过统一 PixelArt 类型及单次历史事务插入新顶层。图片预览与处理在 WASM 内完成，项目文件沿用版本 1，保存生成后的贡献等级和图层。实际验证结果记录于 progress.md。Phase 3 将接入真实贡献数据和 Commit Plan。

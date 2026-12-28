@@ -38,6 +38,30 @@ The repeated browser tests exposed a delayed lostpointercapture event between ad
 
 GitHub Actions runs for the initial workspace and complete editor commits (5770de1, 4c2bc84) were prevented from starting by the account billing/spending-limit setting. The GitHub check annotations confirmed that no workflow steps ran. Local checks passed independently.
 
-## Phase 2 — next
+## Phase 2 — image, text and pattern generators complete
 
-Image decoding and quantization, dithering, bitmap text and original pattern library. GitHub API and repository generation remain later phases.
+| Milestone | Status |
+|---|---|
+| 2.1 bounded PNG/JPEG/WebP decoder | Implemented |
+| 2.2 resize, grayscale, tone adjustment, quantization and dithering | Implemented |
+| 2.3 original 5×7 bitmap font and text layout | Implemented |
+| 2.4 eleven original templates with repetition and spacing | Implemented |
+| 2.5 generator dialog, live composite and atomic layer insertion | Implemented |
+| 2.6 native, WASM, Trunk and Chromium verification | Passed locally |
+
+The new image-processing crate depends on pixel-core and enables only PNG, JPEG and WebP in the image decoder. The file is decoded once in WASM, including available image orientation metadata, then resampled with nearest-neighbor coordinates at the current calendar dimensions. Fit offers contain, cover and stretch, plus an independently adjustable scale. Rec. 709-weighted grayscale, tone controls and polarity precede nearest-level quantization, Floyd–Steinberg error diffusion, ordered Bayer 4×4 or binary threshold. Each quantized intensity bin maps to a selectable contribution level. Padding, transparent pixels and unavailable dates do not receive active levels or diffusible error.
+
+Input is limited to 10 MiB, 16,777,216 decoded pixels, 8192 pixels on either axis and a best-effort decoder allocation budget. The browser retains the source only for adjusting the current import; project JSON remains schema version 1 and stores the composited design's individual layers without image files.
+
+The pure pixel-core generator module owns 5×7 glyphs (including distinct lowercase, digits and punctuation), centering, spacing and original sprites. Text and sprite placement uses consecutive full weeks, reserving partial weeks. Checkerboard and wave use the date mask directly. The frontend generator dialog previews both the new layer and the resulting artwork, with transparent or opaque empty levels. Applying inserts one top layer as one history entry and saves it locally.
+
+### Verification
+
+- 27 workspace unit tests passed, including all three encoded image formats, bounds and malformed input, nearest-neighbor fit and scale, transparency, tone controls, deterministic dithering, masked diffusion, font coverage, template output, generated layer semantics and atomic undo.
+- Rustfmt, Clippy with warnings denied, locked WASM Release and frozen offline Trunk Release passed. The uncompressed generated WASM is approximately 3.77 MB with the image codecs included.
+- 74 Phase 2 browser assertions passed against actual Trunk Release resources, including PNG/JPEG/WebP file import, all quantization modes and controls, custom level mapping, text spacing/alignment and rejection, template selection/repetition, layer application, full preview equality, generated-project export/reimport, local storage, 54-column leap-year masks, file-size rejection, a 4096×4096 PNG decode, Escape cancellation and mobile layout.
+- The 50 Phase 1 browser regression checks passed again, covering mouse and touch editing, shapes, fill, history, layers, calendar ranges, zoom/pan, project files and persistence.
+
+## Phase 3 — next
+
+GitHub read-only integration, actual contributions calendar and level observations, contribution mapping and commit planning. Repository generation remains Phase 4.

@@ -1,0 +1,8 @@
+[package]
+name = "image-processing"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pixel-core.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }

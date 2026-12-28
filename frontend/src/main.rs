@@ -1,8 +1,10 @@
+mod generator_ui;
 mod session;
 mod studio;
 
 use chrono::Datelike;
 use contribution_core::{Calendar, Range};
+use generator_ui::{GeneratorDialog, GeneratorIcon, GeneratorTab};
 use leptos::{ev, prelude::*};
 use pixel_core::{Level, PixelArt, Point};
 use studio::{
@@ -65,11 +67,21 @@ fn Toolbar(studio: Studio) -> impl IntoView {
 }
 
 #[component]
-fn Header(studio: Studio, range: Memo<Range>) -> impl IntoView {
+fn Header(
+    studio: Studio,
+    range: Memo<Range>,
+    generator: RwSignal<Option<GeneratorTab>>,
+) -> impl IntoView {
     view! {
         <header class="topbar">
             <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>"GitHub "<b>"Pixel Studio"</b></span></div>
-            <div class="header-center"><span class="document-dot"></span><span>"Untitled artwork"</span></div>
+            <nav class="generator-actions" aria-label="Generate artwork">
+                {GeneratorTab::ALL.into_iter().map(|tab| view! {
+                    <button class="button generator-launch" aria-label=tab.title() on:click=move |_| generator.set(Some(tab))>
+                        <GeneratorIcon tab=tab/><span>{tab.label()}</span>
+                    </button>
+                }).collect_view()}
+            </nav>
             <div class="file-actions">
                 <label class="button secondary import-button" title="Open project JSON"><span>"Open"</span>
                     <input type="file" accept=".json,application/json" aria-label="Open project" on:change=move |event| {
@@ -333,8 +345,11 @@ fn Inspector(studio: Studio) -> impl IntoView {
     }
 }
 
-fn register_shortcuts(studio: Studio) {
+fn register_shortcuts(studio: Studio, generator: RwSignal<Option<GeneratorTab>>) {
     let keydown = window_event_listener(ev::keydown, move |event| {
+        if generator.get_untracked().is_some() {
+            return;
+        }
         let editing = event
             .target()
             .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
@@ -406,18 +421,20 @@ fn register_shortcuts(studio: Studio) {
 #[component]
 fn App() -> impl IntoView {
     let studio = Studio::new();
-    register_shortcuts(studio);
+    let generator = RwSignal::new(None);
+    register_shortcuts(studio, generator);
     let range = Memo::new(move |_| studio.session.with(|s| s.project.range));
     let calendar = Memo::new(move |_| studio.session.with(|s| s.project.calendar()));
     let art = Memo::new(move |_| studio.session.with(|s| s.project.layers.composite()));
     view! {
         <div class="app">
-            <Header studio=studio range=range/>
+            <Header studio=studio range=range generator=generator/>
             <main class="workspace"><Toolbar studio=studio/>
                 <div class="editor-column"><EditorCanvas studio=studio calendar=calendar art=art/><ContributionPreview studio=studio calendar=calendar art=art/></div>
                 <Inspector studio=studio/>
             </main>
             <footer class="statusbar"><span role="status"><i></i>{move || studio.status.get()}</span><span>{move || format!("{} × 7 · {} layers", calendar.get().width(), studio.session.with(|s| s.project.layers.len()))}</span><span>"GitHub Pixel Studio · Local workspace"</span></footer>
+            <GeneratorDialog studio=studio tab=generator/>
         </div>
     }
 }

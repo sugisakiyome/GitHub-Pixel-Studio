@@ -2,7 +2,7 @@ use crate::session::{MAX_DOCUMENT_BYTES, Project, Session};
 use chrono::{Datelike, NaiveDate};
 use contribution_core::{Calendar, Range};
 use leptos::prelude::*;
-use pixel_core::{Level, Point, Shape};
+use pixel_core::{Level, PixelArt, Point, Shape};
 use std::collections::BTreeMap;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{Element, HtmlAnchorElement, HtmlInputElement, PointerEvent};
@@ -192,6 +192,20 @@ impl Studio {
         if changed {
             self.save();
         }
+    }
+
+    pub fn apply_generated(
+        self,
+        name: &str,
+        art: &PixelArt,
+        transparent_empty: bool,
+    ) -> Result<(), &'static str> {
+        self.cancel_gesture();
+        self.session
+            .try_update(|session| session.apply_generated(name, art, transparent_empty))
+            .ok_or("editor is unavailable")??;
+        self.save();
+        Ok(())
     }
 
     pub fn undo(self) {
