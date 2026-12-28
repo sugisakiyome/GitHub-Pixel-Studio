@@ -1,6 +1,6 @@
 # GitHub Pixel Studio — Phase 0 架构设计与调研
 
-状态：Phase 0 调研完成，架构已确认。Phase 1 核心编辑器已实现，正在完成发布验证。
+状态：Phase 0 调研完成，架构已确认。Phase 1 核心编辑器已完成，原生测试、WASM、Trunk Release 构建及浏览器交互验收通过。
 
 ## 1. 环境与证据
 
