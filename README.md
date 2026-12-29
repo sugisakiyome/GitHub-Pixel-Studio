@@ -68,6 +68,8 @@ Try the [layered sample project](examples/pixel-hearts.json). Download the raw J
 
 **Docker demo / self-host** · With Docker installed, run `docker compose --profile demo up --build` and open http://127.0.0.1:8090 for a no-login browser demo (draw and export in the browser). For self-host with optional GitHub calendar sync and Git bundle export, copy `.env.example` to `.env`, set `GITHUB_TOKEN`, then `docker compose --profile selfhost up --build` and open http://127.0.0.1:8091. Details: [Docker, self-host, and browser demo](docs/docker.md).
 
+**Tauri 2 desktop app** · The desktop build opens the same editor in its own window. Sign in with GitHub inside the app, then generate, create or choose a repository, and push without leaving the window. GitHub is the only desktop sign-in method. [Desktop build and GitHub login](docs/installation.md#desktop-app)
+
 ### Build from source
 
 Install stable Rust with [rustup](https://rustup.rs/) and Git. Run these commands from a terminal.
@@ -104,7 +106,7 @@ Open [the local studio](http://127.0.0.1:8090) and import your drawing. The loop
 1. **Fetch contributions** for a dated canvas in the GitHub panel. Compare actual, target and forecast grids. Choose observed, fixed or relative thresholds.
 2. **Review the dates.** The planner adds only positive differences. Defaults allow 100 commits per day and 5,000 total. Hard limits are 1,000 per day and 20,000 total. Refresh snapshots older than 15 minutes.
 3. **Confirm local generation.** Enter your Git name, an email linked to your GitHub account, the commit message, local hour and UTC offset in minutes. Review the plan and download the verified bundle. Author information is included in the history.
-4. **Publish manually.** Create an empty standalone repository under your account. Inspect the local clone, replace the URL below and push only when ready. Use `main` as its default branch.
+4. **Publish.** In the desktop app, create or choose a repository, review the `main` branch target, and confirm the push. The portable and browser workflow still downloads a verified bundle for a manual clone and push.
 
 ```sh
 git clone pixel-studio-artwork.bundle pixel-artwork
@@ -147,7 +149,7 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 [Architecture](docs/architecture.md) · [Test results and progress](docs/progress.md) · [Inspiration: GitGreen](https://github.com/aklo360/gitgreen)
 ## Project status
 
-**Active development · workspace version 0.1.0 · no tagged GitHub release yet.** The editor, image/text/pattern generators, contribution planner and locally generated Git bundle are implemented and locally verified. GitHub Actions is configured; hosted CI runs remain dependent on the repository account billing limit.
+**Active development · workspace version 0.1.0 · no tagged GitHub release yet.** The editor, image/text/pattern generators, contribution planner, locally generated Git bundle, Windows portable app and Tauri 2 desktop host are implemented. GitHub Actions is configured; hosted CI runs remain dependent on the repository account billing limit.
 
 ## License and contact
 

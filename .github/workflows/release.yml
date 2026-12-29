@@ -98,29 +98,39 @@ jobs:
             target/portable/SHA256SUMS
 
   desktop-tauri:
-    name: Tauri desktop installer hook (disabled until the desktop app lands)
-    # Conditional hook: skipped unless a maintainer sets the repository variable
-    # ENABLE_TAURI_DESKTOP_RELEASE=true after the Tauri app exists on the branch.
-    # Do not add this job to publish.needs until the steps below are filled in.
+    name: Build Windows desktop installer for review
     if: ${{ vars.ENABLE_TAURI_DESKTOP_RELEASE == 'true' }}
     needs: version
     runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Refuse to run until the Tauri desktop files exist
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build embedded editor and desktop installer
         shell: bash
         run: |
-          echo "This job is a placeholder for the Tauri 2 desktop executable and installer."
-          echo "Expected future artifacts, named from the same workspace version:"
-          echo "  GitHub-Pixel-Studio-${{ needs.version.outputs.version }}-windows-x64-desktop-setup.exe"
-          echo "  GitHub-Pixel-Studio-${{ needs.version.outputs.version }}-windows-x64-desktop.msi"
-          if [ ! -f src-tauri/tauri.conf.json ] && [ ! -f crates/desktop/tauri.conf.json ]; then
-            echo "No Tauri config is present on this branch. Fill in the desktop build after that app lands."
-            exit 1
-          fi
-          echo "Tauri config detected, but this hook still needs the real desktop build and installer steps."
-          echo "See docs/releasing.md for the required follow-up."
-          exit 1
+          cargo install trunk --version 0.22.3 --locked
+          cargo install tauri-cli --version "^2" --locked
+          (cd frontend && trunk build --release --locked --skip-version-check)
+          (cd desktop && cargo tauri build --bundles nsis -- --locked)
+      - name: Stage one versioned installer and its checksum
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem target/release/bundle/nsis -Filter *.exe)
+          if ($installers.Count -ne 1) { throw 'Expected one NSIS installer.' }
+          $name = "GitHub-Pixel-Studio-$env:VERSION-windows-x64-desktop-setup.exe"
+          New-Item -ItemType Directory -Path target/desktop | Out-Null
+          Copy-Item -LiteralPath $installers[0].FullName -Destination "target/desktop/$name"
+          $hash = (Get-FileHash "target/desktop/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content "target/desktop/$name.sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-desktop-${{ needs.version.outputs.version }}
+          path: target/desktop/*
+          if-no-files-found: error
 
   publish:
     name: Publish GitHub Release

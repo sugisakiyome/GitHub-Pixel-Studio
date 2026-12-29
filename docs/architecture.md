@@ -134,4 +134,10 @@ Phase 3 已通过授权凭据完成真实 GitHub 只读观测，验证了完整�
 
 ## 8. 确认门槛
 
+### 桌面端与托管端的发布边界
+
+Tauri 2 与浏览器共用 Axum 库和同一套 Leptos 编辑器。桌面端固定监听回环地址，通过专用构造器注册账号、仓库、生成预览和推送路由。浏览器、演示和自托管模式仅提供贡献日历和 Git Bundle 导出。Docker 模式允许外部绑定，反向代理需要保留带端口的原始 Host。桌面发布先确认计划，再核对仓库和分支并独立确认推送。
+
+桌面构建通过后端的 `embed` 特性打包一次压缩后的静态资源，Tauri 窗口加载本地服务。桌面配置与各 crate 的版本由工作区版本脚本同步校验。
+
 CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略已经确认。Phase 0 完成调研和架构设计。Phase 1 实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。Phase 2 增加独立 image-processing crate 和 pixel-core 的位图文字/图案模块，三个生成器通过统一 PixelArt 类型及单次历史事务插入新顶层。图片预览与处理在 WASM 内完成，项目文件沿用版本 1，保存生成后的贡献等级和图层。Phase 3 已实现真实贡献数据与 Commit Plan，并通过真实只读 API 实验。Phase 4 已实现独立 Git 历史生成和仓库导出。实际验证结果记录于 progress.md。

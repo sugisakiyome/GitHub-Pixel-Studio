@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -32,6 +33,10 @@ def collect_errors(root: Path, tag: str | None, require_tag: bool) -> list[str]:
     members = cargo.get("workspace", {}).get("members", [])
     if not members:
         errors.append("Cargo.toml workspace.members is empty.")
+
+    tauri_config = json.loads((root / "desktop/tauri.conf.json").read_text(encoding="utf-8"))
+    if tauri_config.get("version") != version:
+        errors.append(f"desktop/tauri.conf.json must use workspace version {version}.")
 
     found_packages: set[str] = set()
     for member in members:
@@ -108,15 +113,15 @@ def collect_errors(root: Path, tag: str | None, require_tag: bool) -> list[str]:
                 "while also claiming that no tag exists. Keep notes under Unreleased until a real release."
             )
 
-    backend = (root / "backend/src/main.rs").read_text(encoding="utf-8")
+    backend = (root / "backend/src/lib.rs").read_text(encoding="utf-8")
     if 'user_agent("GitHub-Pixel-Studio/' in backend:
         errors.append(
-            "backend/src/main.rs still hard-codes the HTTP user-agent version. "
+            "backend/src/lib.rs still hard-codes the HTTP user-agent version. "
             "Use env!(\"CARGO_PKG_VERSION\")."
         )
     if 'concat!("GitHub-Pixel-Studio/", env!("CARGO_PKG_VERSION"))' not in backend:
         errors.append(
-            "backend/src/main.rs must build the HTTP user-agent from CARGO_PKG_VERSION."
+            "backend/src/lib.rs must build the HTTP user-agent from CARGO_PKG_VERSION."
         )
 
     packaging = (root / "scripts/package-windows.ps1").read_text(encoding="utf-8")

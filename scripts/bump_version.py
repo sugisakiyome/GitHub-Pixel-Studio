@@ -34,6 +34,7 @@ def bump_files(root: Path, old: str, new: str) -> None:
         r'(?m)^version = "' + re.escape(old) + r'"$',
         f'version = "{new}"',
     )
+    replace_all(root / "desktop/tauri.conf.json", f'"version": "{old}"', f'"version": "{new}"')
     replace_all(root / "README.md", f"workspace-{old}", f"workspace-{new}")
     replace_all(root / "README.md", f"workspace {old}", f"workspace {new}")
     replace_all(root / "README.md", f"workspace version {old}", f"workspace version {new}")

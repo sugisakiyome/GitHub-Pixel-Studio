@@ -27,6 +27,8 @@ After building the editor in `frontend` with `trunk build --release --locked`, r
 ```sh
 cargo test -p pixel-studio-backend --features portable --locked
 cargo clippy -p pixel-studio-backend --features portable --all-targets --locked -- -D warnings
+cargo test -p pixel-studio-backend --features desktop --locked
+cargo clippy -p github-pixel-studio-desktop --all-targets --locked -- -D warnings
 ```
 
 List actual results in the pull request. Identify the operating systems and browser versions tested, and flag any outstanding checks. Use disposable local clones for Git tests and keep account tokens, email addresses and private calendar data out of fixtures and screenshots.

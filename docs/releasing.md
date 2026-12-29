@@ -70,20 +70,11 @@ The publish job attaches the portable ZIP, setup package, corresponding source Z
 
 Do not push a tag until you intend to publish. This repository currently has no tag and no GitHub Release.
 
-### What is still waiting on the desktop app
+### Desktop packaging
 
-A Tauri 2 desktop app is being developed separately and is not on this branch. The current release path ships the portable executable, portable ZIP and portable setup package. The Release workflow contains a clearly marked Tauri job that stays skipped unless the repository variable `ENABLE_TAURI_DESKTOP_RELEASE` is set to `true`.
+The Tauri 2 host lives in `desktop/`. Its crate inherits the workspace version. The version scripts also update and validate `desktop/tauri.conf.json`. See [desktop builds](installation.md#desktop-app) for local instructions.
 
-When the desktop app lands:
-
-1. Keep using `[workspace.package] version` and tags of the form `v0.1.0`.
-2. Point `src-tauri/tauri.conf.json` or the desktop crate at that same version. Do not introduce a second version number.
-3. Fill in the `desktop-tauri` job with the real Tauri build, then collect the desktop executable and native installer.
-4. Name those files `GitHub-Pixel-Studio-<version>-windows-x64-desktop-setup.exe` and, if produced, `GitHub-Pixel-Studio-<version>-windows-x64-desktop.msi`.
-5. Add the Tauri job to `publish.needs` only after the hook builds real artifacts.
-6. Extend `scripts/check_version.py` and `scripts/check_release_artifacts.py` so the desktop artifact names must match the workspace version.
-
-Until those files exist, leave the Tauri hook disabled. The portable installer is not a substitute for the later Tauri desktop installer.
+The optional `desktop-tauri` workflow job builds a Windows NSIS installer for review when `ENABLE_TAURI_DESKTOP_RELEASE` is set to `true`. Its artifacts stay separate from automatic publication. Verify installation, account sign-in and the confirmation flow before adding the native installer to the tagged release downloads.
 
 ## 简体中文
 
@@ -153,17 +144,8 @@ python scripts/check_release_artifacts.py --dir target/portable --require-instal
 
 在打算正式发布之前不要推送标签。本仓库目前没有标签，也没有 GitHub Release。
 
-### 仍在等待桌面应用的部分
+### 桌面版打包
 
-Tauri 2 桌面应用正在另一条分支上开发，当前分支不包含该应用。现在的发布路径提供便携版可执行文件、便携版 ZIP 和便携版安装包。Release 工作流中有一个明确标记的 Tauri 任务；除非把仓库变量 `ENABLE_TAURI_DESKTOP_RELEASE` 设为 `true`，否则该任务会跳过。
+Tauri 2 应用位于 `desktop/`，其 crate 继承工作区版本。版本脚本也会更新并检查 `desktop/tauri.conf.json`。本地步骤见[桌面版构建](installation.md#桌面版)。
 
-桌面应用落地后：
-
-1. 继续使用 `[workspace.package] version` 和 `v0.1.0` 形式的标签。
-2. 让 `src-tauri/tauri.conf.json` 或桌面 crate 使用同一版本，不要引入第二套版本号。
-3. 在 `desktop-tauri` 任务中填入真正的 Tauri 构建步骤，并收集桌面可执行文件和原生安装包。
-4. 将这些文件命名为 `GitHub-Pixel-Studio-<version>-windows-x64-desktop-setup.exe`，如果生成了 MSI，则命名为 `GitHub-Pixel-Studio-<version>-windows-x64-desktop.msi`。
-5. 只有在该任务能够产出真实产物之后，才把它加入 `publish.needs`。
-6. 扩展 `scripts/check_version.py` 和 `scripts/check_release_artifacts.py`，要求桌面产物文件名与 workspace 版本一致。
-
-在这些文件出现之前，请保持 Tauri 任务关闭。便携版安装包不能替代之后的 Tauri 桌面安装包。
+将仓库变量 `ENABLE_TAURI_DESKTOP_RELEASE` 设为 `true` 时，工作流的 `desktop-tauri` 任务会构建 Windows NSIS 安装包供验收。该产物不会自动发布。将原生安装包加入正式版本下载之前，请先验证安装、登录和推送确认流程。

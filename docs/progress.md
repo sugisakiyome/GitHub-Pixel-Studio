@@ -111,3 +111,19 @@ The standalone x64 executable serves its embedded release editor over loopback, 
 The Windows packaging script builds an executable, a portable distribution with documentation and an example, the matching source archive, and SHA-256 checksums. Run `./scripts/package-windows.ps1` from a clean checkout with PowerShell, Git, Rust and Trunk. Artifacts are written to `target/portable`. Version checks, the changelog, the portable setup package and the gated release workflow are described in [docs/releasing.md](releasing.md).
 
 Local verification covers 64 workspace tests and 19 backend tests with the portable feature enabled, including the shared backend tests. Chrome exercises the normal and embedded editors with an offline calendar, actual Git export and clone, five language preferences, and responsive widths from 320 to 1440 px. Remote CI remains subject to the repository's Actions billing settings.
+
+## Phase 7 — Tauri 2 desktop application
+
+The desktop host opens the existing editor in a Tauri 2 window instead of the system browser. Desktop sign-in uses GitHub device flow with a configurable OAuth App client ID and no embedded client secret. The token stays in the OS credential store or an owner-only config file. After plan approval, the app can generate verified history, create or choose a repository owned by the signed-in account, show the target repository and `main` branch, and push only after an explicit confirmation. Force-push is not used. The portable and browser workflow remains available.
+
+The Windows icon is part of the source tree. The Axum host owns the embedded assets, so the Tauri context no longer reads the Trunk output a second time. This also allows workspace tests on clean checkouts without a prebuilt editor.
+
+## Phase 8 — Docker and browser demo
+
+The shared server supports local, demo and self-hosted modes. Desktop account and publish routes are only registered by the desktop host. Hosted deployments can serve the editor, read a configured calendar and export bundles. See [Docker deployment](docker.md).
+
+## Phase 9 — Packaging and version checks
+
+Version checks cover the Tauri configuration, workspace crates, lockfile, guides and release filenames. CI checks the desktop host and the portable package. The optional Windows desktop workflow stages an NSIS installer for review. Native installer publication remains disabled. See [release instructions](releasing.md).
+
+Local Windows integration checks passed for the Rust workspace, the release helper tests and Trunk development build. The Rust suite includes hosted API isolation with a real loopback server and a push to a temporary local Git repository. These checks do not exercise live GitHub publication or installation of the NSIS package.

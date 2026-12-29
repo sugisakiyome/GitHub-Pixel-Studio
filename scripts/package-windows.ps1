@@ -133,6 +133,7 @@ try {
         'docs/brand-guide.md',
         'docs/progress.md',
         'docs/releasing.md',
+        'docs/docker.md',
         'examples/pixel-hearts.json'
     )
     foreach ($relativePath in $includedFiles) {

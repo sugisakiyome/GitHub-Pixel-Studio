@@ -26,6 +26,12 @@ struct LocalStatus {
     git_version: Option<String>,
     version: String,
     portable: bool,
+    #[serde(default)]
+    desktop: bool,
+    #[serde(default)]
+    login: Option<String>,
+    #[serde(default)]
+    client_id_configured: bool,
 }
 
 impl LocalStatus {
@@ -70,6 +76,9 @@ mod environment_tests {
             git_version: git_version.map(str::to_owned),
             version: "0.1.0".into(),
             portable: true,
+            desktop: false,
+            login: None,
+            client_id_configured: false,
         })
     }
 
@@ -116,6 +125,9 @@ pub struct Integration {
     language: RwSignal<Language>,
     environment: RwSignal<Environment>,
     guide_open: RwSignal<bool>,
+    login_code: RwSignal<String>,
+    login_uri: RwSignal<String>,
+    login_status: RwSignal<String>,
 }
 
 impl Integration {
@@ -135,6 +147,9 @@ impl Integration {
             export_status: RwSignal::new(String::new()),
             language,
             environment: RwSignal::new(Environment::Unavailable),
+            login_code: RwSignal::new(String::new()),
+            login_uri: RwSignal::new(String::new()),
+            login_status: RwSignal::new(String::new()),
             guide_open: RwSignal::new(
                 guide_storage()
                     .and_then(|storage| storage.get_item(GUIDE_KEY).ok().flatten())
@@ -160,6 +175,113 @@ impl Integration {
                 _ => Environment::Unavailable,
             };
             self.environment.set(environment);
+        });
+    }
+
+    fn desktop(self) -> bool {
+        matches!(self.environment.get(), Environment::Available(status) if status.desktop)
+    }
+
+    fn start_login(self) {
+        if self.login_status.get_untracked() == "pending" {
+            return;
+        }
+        self.login_status.set("pending".into());
+        self.error.set(String::new());
+        leptos::task::spawn_local(async move {
+            let result = async {
+                let response = Request::post("/api/github/login/start")
+                    .send()
+                    .await
+                    .map_err(|_| {
+                        tr(
+                            self.language.get_untracked(),
+                            "Could not start GitHub sign-in.",
+                        )
+                    })?;
+                if !response.ok() {
+                    return Err(response
+                        .json::<ApiError>()
+                        .await
+                        .map(|error| error.message)
+                        .unwrap_or_else(|_| {
+                            tr(
+                                self.language.get_untracked(),
+                                "Could not start GitHub sign-in.",
+                            )
+                        }));
+                }
+                #[derive(Deserialize)]
+                struct Start {
+                    user_code: String,
+                    verification_uri: String,
+                    interval: u64,
+                }
+                let start = response.json::<Start>().await.map_err(|_| {
+                    tr(
+                        self.language.get_untracked(),
+                        "The local backend returned an invalid login response.",
+                    )
+                })?;
+                self.login_code.set(start.user_code);
+                self.login_uri.set(start.verification_uri);
+                let mut interval = start.interval.max(1);
+                loop {
+                    gloo_timers::future::TimeoutFuture::new((interval * 1000) as u32).await;
+                    let poll = Request::get("/api/github/login/poll")
+                        .send()
+                        .await
+                        .map_err(|_| {
+                            tr(
+                                self.language.get_untracked(),
+                                "Could not poll GitHub sign-in.",
+                            )
+                        })?;
+                    if !poll.ok() {
+                        return Err(poll
+                            .json::<ApiError>()
+                            .await
+                            .map(|error| error.message)
+                            .unwrap_or_else(|_| {
+                                tr(self.language.get_untracked(), "GitHub sign-in failed.")
+                            }));
+                    }
+                    #[derive(Deserialize)]
+                    struct Poll {
+                        status: String,
+                        interval: Option<u64>,
+                    }
+                    let body = poll.json::<Poll>().await.map_err(|_| {
+                        tr(
+                            self.language.get_untracked(),
+                            "The local backend returned an invalid login response.",
+                        )
+                    })?;
+                    if body.status == "authorized" {
+                        return Ok(());
+                    }
+                    if let Some(next) = body.interval {
+                        interval = next.max(1);
+                    }
+                }
+            }
+            .await;
+            self.login_status.set(String::new());
+            match result {
+                Ok(()) => {
+                    self.login_code.set(String::new());
+                    self.check_environment();
+                }
+                Err(error) => self.error.set(tr(self.language.get_untracked(), &error)),
+            }
+        });
+    }
+
+    fn logout(self) {
+        leptos::task::spawn_local(async move {
+            let _ = Request::post("/api/github/logout").send().await;
+            self.snapshot.set(None);
+            self.check_environment();
         });
     }
 
@@ -551,9 +673,15 @@ fn EnvironmentCard(state: Integration) -> impl IntoView {
                         let version=status.version.clone();
                         let git=status.supported_git().map(str::to_owned);
                         view!{
-                            <div class="environment-version">{move||format!("{} {}",tr(language.get(), if status.portable{"Portable app"}else{"Local server"}),version)}</div>
+                            <div class="environment-version">{move||format!("{} {}",tr(language.get(), if status.desktop{"Desktop app"}else if status.portable{"Portable app"}else{"Local server"}),version)}</div>
                             <div class="environment-row" class:environment-ready=status.configured class:environment-warning=!status.configured><i></i>
-                                {move||tr(language.get(),if status.configured{"GitHub credential configured"}else{"GitHub sign-in required"})}
+                                {move||{
+                                    if status.configured {
+                                        status.login.clone().map(|login| format!("{} @{}", tr(language.get(), "Signed in as"), login)).unwrap_or_else(|| tr(language.get(), "GitHub credential configured"))
+                                    } else {
+                                        tr(language.get(), "GitHub sign-in required")
+                                    }
+                                }}
                             </div>
                             {if let Some(git)=git{view!{<div class="environment-row environment-ready"><i></i>{format!("Git {git}")}</div>}.into_any()}else{view!{<div class="environment-row environment-warning"><i></i><T text="Git 2.28+ required for export"/></div>}.into_any()}}
                         }.into_any()
@@ -567,10 +695,21 @@ fn EnvironmentCard(state: Integration) -> impl IntoView {
             <Show when=move||state.guide_open.get()>
                 <div class="environment-guide">
                     <p class="generator-note"><T text="Drawing and saving artwork work without Git or a GitHub account."/></p>
-                    <p class="generator-note"><T text="To read your contributions, sign in with GitHub CLI (gh auth login) and launch the local app with --use-gh, or set GITHUB_TOKEN before launch."/></p>
+                    {move||if state.desktop(){
+                        view!{
+                            <p class="generator-note"><T text="Sign in with GitHub inside this app. GitHub is the only sign-in method."/></p>
+                            <p class="generator-note"><T text="After you approve the plan, generate the commits, choose or create a repository, then confirm the push."/></p>
+                        }.into_any()
+                    }else{
+                        view!{
+                            <p class="generator-note"><T text="To read your contributions, sign in with GitHub CLI (gh auth login) and launch the local app with --use-gh, or set GITHUB_TOKEN before launch."/></p>
+                        }.into_any()
+                    }}
                     <p class="generator-note"><T text="For repository export, install Git 2.28 or newer and restart GitHub Pixel Studio."/></p>
                     <div class="environment-links">
-                        <a href="https://cli.github.com/" target="_blank" rel="noopener noreferrer"><T text="Get GitHub CLI"/> " ↗"</a>
+                        <Show when=move||!state.desktop()>
+                            <a href="https://cli.github.com/" target="_blank" rel="noopener noreferrer"><T text="Get GitHub CLI"/> " ↗"</a>
+                        </Show>
                         <a href="https://git-scm.com/downloads" target="_blank" rel="noopener noreferrer"><T text="Get Git"/> " ↗"</a>
                     </div>
                 </div>
@@ -600,9 +739,30 @@ fn AccountCard(state: Integration, calendar: Memo<Calendar>) -> impl IntoView {
                     </div>
                 }.into_any()
             } else {
-                view!{<div class="account-empty"><span class="account-avatar">"GH"</span><div><strong><T text="No snapshot"/></strong><span><T text="Use your local GitHub credential"/></span></div></div>}.into_any()
+                view!{<div class="account-empty"><span class="account-avatar">"GH"</span><div><strong><T text="No snapshot"/></strong><span>{move||tr(language.get(), if state.desktop(){"Sign in with GitHub"}else{"Use your local GitHub credential"})}</span></div></div>}.into_any()
             }}
             <p class="generator-note"><T text="Read-only access to the signed-in account. Visibility depends on the authorized credential."/></p>
+            <Show when=move||state.desktop()>
+                <div class="desktop-login">
+                    <Show when=move||!state.environment.with(Environment::can_fetch)>
+                        <button class="button primary" aria-label=move||tr(language.get(),"Sign in with GitHub")
+                            disabled=move||state.login_status.get()=="pending" || !matches!(state.environment.get(), Environment::Available(status) if status.client_id_configured)
+                            on:click=move |_|state.start_login()>
+                            {move||tr(language.get(), if state.login_status.get()=="pending"{"Waiting for GitHub…"}else{"Sign in with GitHub"})}
+                        </button>
+                        <Show when=move||matches!(state.environment.get(), Environment::Available(status) if !status.client_id_configured)>
+                            <p class="generator-note"><T text="A GitHub OAuth App client ID is required. Set GITHUB_PIXEL_STUDIO_CLIENT_ID or oauth.json before signing in."/></p>
+                        </Show>
+                        <Show when=move||!state.login_code.get().is_empty()>
+                            <p class="login-code">{move||state.login_code.get()}</p>
+                            <p class="generator-note">{move||format!("{} {}", tr(language.get(), "Enter this code at"), state.login_uri.get())}</p>
+                        </Show>
+                    </Show>
+                    <Show when=move||state.environment.with(Environment::can_fetch)>
+                        <button class="button secondary" aria-label=move||tr(language.get(),"Sign out of GitHub") on:click=move |_|state.logout()><T text="Sign out"/></button>
+                    </Show>
+                </div>
+            </Show>
             <EnvironmentCard state=state/>
             <button class="button secondary integration-fetch" aria-label=move || tr(language.get(), "Fetch GitHub contributions")
                 disabled=move||state.loading.get()||calendar.get().start().is_none()||!state.environment.with(Environment::can_fetch)
@@ -715,6 +875,12 @@ fn PlanTable(state: Integration, plan: Memo<Result<Option<CommitPlan>, String>>)
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+struct RemoteRepo {
+    owner: String,
+    name: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct GitAuthor {
     name: String,
@@ -766,6 +932,14 @@ fn RepositoryExport(
     let approved = RwSignal::new(None::<GenerationRequest>);
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
+    let generation_id = RwSignal::new(String::new());
+    let generated_commits = RwSignal::new(0u64);
+    let owner = RwSignal::new(String::new());
+    let repo_name = RwSignal::new(String::new());
+    let create_repo = RwSignal::new(true);
+    let private_repo = RwSignal::new(true);
+    let push_confirmed = RwSignal::new(false);
+    let repos = RwSignal::new(Vec::<RemoteRepo>::new());
     let request = Memo::new(move |_| {
         if !state.environment.with(Environment::can_generate) {
             return None;
@@ -816,7 +990,7 @@ fn RepositoryExport(
     view! {
         <section class="repository-export" id="repository-export">
             <h3><T text="Generate Git repository"/></h3>
-            <p class="generator-note"><T text="Review the date distribution above. Generate a verified, standalone Git bundle locally, then clone and push it yourself."/></p>
+            <p class="generator-note">{move||tr(language.get(), if state.desktop(){"Review the date distribution above. Generate a verified history, then publish it to GitHub from this window."}else{"Review the date distribution above. Generate a verified, standalone Git bundle locally, then clone and push it yourself."})}</p>
             <Show when=move||!state.environment.with(Environment::can_generate)>
                 <div class="repository-environment-warning" role="status">{move||tr(language.get(),match state.environment.get(){
                     Environment::Checking=>"Checking local environment…",
@@ -838,21 +1012,83 @@ fn RepositoryExport(
                 <label class="generator-check"><input type="checkbox" aria-label=move || tr(language.get(), "Confirm repository generation") prop:checked=confirmed disabled=move||request.get().is_none()||busy.get()
                     on:change=move|ev|approved.set(if event_target_checked(&ev){request.get_untracked()}else{None})/><T text="I reviewed the plan, identity and commit times, and approve local generation."/></label>
             </div>
-            <button class="button primary" aria-label=move || tr(language.get(), "Generate and download repository") disabled=move||!confirmed()||busy.get() on:click=move|_|{
+            <button class="button primary" aria-label=move || tr(language.get(), if state.desktop(){"Generate verified history"}else{"Generate and download repository"}) disabled=move||!confirmed()||busy.get() on:click=move|_|{
                 let Some(payload)=request.get_untracked() else{return};
                 if approved.get_untracked().as_ref()!=Some(&payload)||busy.get_untracked(){return;}
                 busy.set(true);approved.set(None);status.set(tr(language.get_untracked(), "Generating and verifying Git history…"));
+                let desktop=state.desktop();
                 leptos::task::spawn_local(async move {
                     let result = async {
+                        if desktop {
+                            let response = Request::post("/api/git/prepare").json(&payload).map_err(|_|tr(language.get_untracked(), "Could not encode generation request."))?.send().await.map_err(|_|tr(language.get_untracked(), "Could not reach the local Git backend."))?;
+                            if !response.ok(){return Err(tr(language.get_untracked(), &response.json::<ApiError>().await.map(|e|e.message).unwrap_or_else(|_|"Repository generation failed.".into())));}
+                            #[derive(Deserialize)]
+                            struct Prepared { generation_id: String, commits: u64, login: String }
+                            let prepared=response.json::<Prepared>().await.map_err(|_|tr(language.get_untracked(),"Could not read the generated history."))?;
+                            generation_id.set(prepared.generation_id);
+                            generated_commits.set(prepared.commits);
+                            owner.set(prepared.login);
+                            return Ok(tr(language.get_untracked(), "Verified Git history is ready to publish."));
+                        }
                         let response = Request::post("/api/git/generate").json(&payload).map_err(|_|tr(language.get_untracked(), "Could not encode generation request."))?.send().await.map_err(|_|tr(language.get_untracked(), "Could not reach the local Git backend."))?;
                         if !response.ok(){return Err(tr(language.get_untracked(), &response.json::<ApiError>().await.map(|e|e.message).unwrap_or_else(|_|"Repository generation failed.".into())));}
                         let bytes=response.binary().await.map_err(|_|tr(language.get_untracked(), "Could not read the Git bundle."))?;
-                        download_bundle(&bytes).map_err(|_|tr(language.get_untracked(), "Could not download the Git bundle."))
+                        download_bundle(&bytes).map_err(|_|tr(language.get_untracked(), "Could not download the Git bundle."))?;
+                        Ok(tr(language.get_untracked(), "Verified Git bundle downloaded."))
                     }.await;
-                    busy.set(false);status.set(result.map(|_|tr(language.get_untracked(), "Verified Git bundle downloaded.")).unwrap_or_else(|e|tr(language.get_untracked(), &e)));
+                    busy.set(false);status.set(result.unwrap_or_else(|e|tr(language.get_untracked(), &e)));
                 });
-            }>{move||tr(language.get(), if busy.get(){"Generating…"}else{"Generate & download bundle"})}</button>
+            }>{move||tr(language.get(), if busy.get(){"Generating…"}else if state.desktop(){"Generate verified history"}else{"Generate & download bundle"})}</button>
             <p class="repository-export-status" role="status">{move||tr(language.get(), &status.get())}</p>
+            <Show when=move||state.desktop() && !generation_id.get().is_empty()>
+                <div class="desktop-publish">
+                    <h3><T text="Publish to GitHub"/></h3>
+                    <p class="generator-note">{move||format!("{} {} · {} {}", generated_commits.get(), tr(language.get(),"commits"), tr(language.get(),"Target branch"), "main")}</p>
+                    <label class="generator-check"><input type="checkbox" aria-label=move||tr(language.get(),"Create a new repository") prop:checked=move||create_repo.get() on:change=move|ev|create_repo.set(event_target_checked(&ev))/><T text="Create a new repository"/></label>
+                    <label class="generator-field"><T text="Repository name"/><input class="generator-text-input" aria-label=move||tr(language.get(),"GitHub repository name") maxlength="100" prop:value=move||repo_name.get() on:input=move|ev|repo_name.set(event_target_value(&ev))/></label>
+                    <Show when=move||create_repo.get()>
+                        <label class="generator-check"><input type="checkbox" aria-label=move||tr(language.get(),"Private repository") prop:checked=move||private_repo.get() on:change=move|ev|private_repo.set(event_target_checked(&ev))/><T text="Private repository"/></label>
+                    </Show>
+                    <Show when=move||!create_repo.get()>
+                        <button class="button secondary" on:click=move |_|{
+                            leptos::task::spawn_local(async move {
+                                if let Ok(response)=Request::get("/api/github/repos").send().await
+                                    && response.ok()
+                                    && let Ok(list)=response.json::<Vec<RemoteRepo>>().await {
+                                    repos.set(list);
+                                }
+                            });
+                        }><T text="Load my repositories"/></button>
+                        <select aria-label=move||tr(language.get(),"Choose a repository") on:change=move|ev|repo_name.set(event_target_value(&ev))>
+                            <option value="">{move||tr(language.get(),"Choose a repository")}</option>
+                            {move||repos.get().into_iter().map(|repo| view!{<option value=repo.name.clone()>{format!("{}/{}", repo.owner, repo.name)}</option>}).collect_view()}
+                        </select>
+                    </Show>
+                    <p class="generator-note">{move||format!("{} https://github.com/{}/{} · main", tr(language.get(),"Push target"), owner.get(), repo_name.get())}</p>
+                    <label class="generator-check"><input type="checkbox" aria-label=move||tr(language.get(),"Confirm GitHub push") prop:checked=move||push_confirmed.get() on:change=move|ev|push_confirmed.set(event_target_checked(&ev))/><T text="I confirm this push to the repository and branch shown above. The app will not force-push."/></label>
+                    <button class="button primary" aria-label=move||tr(language.get(),"Push to GitHub") disabled=move||busy.get()||!push_confirmed.get()||repo_name.get().trim().is_empty() on:click=move |_|{
+                        if !push_confirmed.get_untracked()||busy.get_untracked(){return;}
+                        busy.set(true);push_confirmed.set(false);status.set(tr(language.get_untracked(),"Pushing verified history to GitHub…"));
+                        let payload=serde_json::json!({
+                            "generation_id": generation_id.get_untracked(),
+                            "owner": owner.get_untracked(),
+                            "name": repo_name.get_untracked(),
+                            "branch": "main",
+                            "confirmed": true,
+                            "create": create_repo.get_untracked(),
+                            "private": private_repo.get_untracked()
+                        });
+                        leptos::task::spawn_local(async move {
+                            let result=async {
+                                let response=Request::post("/api/git/publish").json(&payload).map_err(|_|tr(language.get_untracked(),"Could not encode publish request."))?.send().await.map_err(|_|tr(language.get_untracked(),"Could not reach the local Git backend."))?;
+                                if !response.ok(){return Err(tr(language.get_untracked(), &response.json::<ApiError>().await.map(|e|e.message).unwrap_or_else(|_|"GitHub push failed.".into())));}
+                                Ok(tr(language.get_untracked(),"Verified history pushed to GitHub."))
+                            }.await;
+                            busy.set(false);status.set(result.unwrap_or_else(|e|tr(language.get_untracked(), &e)));
+                        });
+                    }><T text="Push to GitHub"/></button>
+                </div>
+            </Show>
             <details><summary><T text="Clone and publish manually"/></summary>
                 <p class="generator-note"><T text="Create a new, empty GitHub repository owned by you; replace the remote URL below with its URL. Review the history before pushing to its default branch."/></p>
                 <pre>"git clone pixel-studio-artwork.bundle pixel-artwork\ncd pixel-artwork\ngit log --stat\ngit remote set-url origin https://github.com/YOU/NEW-REPO.git\ngit push -u origin main"</pre>
