@@ -57,6 +57,16 @@ function Write-ArchiveChecksum {
     Set-Content -LiteralPath "$Path.sha256" -Encoding ASCII -Value "$hash  $filename"
 }
 
+function Find-Python {
+    foreach ($name in @('python', 'python3', 'py')) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) {
+            return $command.Source
+        }
+    }
+    throw 'Python 3 is required to run scripts/check_version.py before packaging.'
+}
+
 if ($env:OS -ne 'Windows_NT') {
     throw 'Run this packaging script on Windows with a Windows x64 Rust toolchain.'
 }
@@ -68,10 +78,15 @@ $stage = $null
 Push-Location -LiteralPath $repoRoot
 try {
     $commit = Assert-CleanCommit
+    $python = Find-Python
+    $checkedVersion = (Invoke-CheckedCommand $python @((Join-Path $repoRoot 'scripts/check_version.py'), '--print-version')).Trim()
     $metadata = Invoke-CheckedCommand cargo @('metadata', '--locked', '--no-deps', '--format-version', '1') | ConvertFrom-Json
     $backend = @($metadata.packages | Where-Object { $_.name -eq 'pixel-studio-backend' })
     if ($backend.Count -ne 1) { throw 'Expected one pixel-studio-backend Cargo package.' }
     $version = $backend[0].version
+    if ($version -ne $checkedVersion) {
+        throw "Cargo metadata version $version does not match the workspace version check ($checkedVersion)."
+    }
     $name = "GitHub-Pixel-Studio-$version"
 
     if (-not $SkipFrontend) {
@@ -111,11 +126,13 @@ try {
         'README.md',
         'README.zh-CN.md',
         'CONTRIBUTING.md',
+        'CHANGELOG.md',
         'docs/installation.md',
         'docs/troubleshooting.md',
         'docs/architecture.md',
         'docs/brand-guide.md',
         'docs/progress.md',
+        'docs/releasing.md',
         'examples/pixel-hearts.json'
     )
     foreach ($relativePath in $includedFiles) {

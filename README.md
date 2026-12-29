@@ -64,7 +64,7 @@ Try the [layered sample project](examples/pixel-hearts.json). Download the raw J
 
 ## Quick start
 
-**Windows x64 portable build** · Extract the portable ZIP, double-click `GitHub-Pixel-Studio.exe` and keep the server window open. The editor opens in your browser. You can draw offline. Exporting a Git bundle requires Git 2.28 or newer. [Installation and startup options](docs/installation.md) · [Troubleshooting](docs/troubleshooting.md)
+**Windows x64 portable build** · Extract the portable ZIP, double-click `GitHub-Pixel-Studio.exe` and keep the server window open. The editor opens in your browser. You can draw offline. Exporting a Git bundle requires Git 2.28 or newer. [Installation and startup options](docs/installation.md) · [Troubleshooting](docs/troubleshooting.md) · [Release process](docs/releasing.md)
 
 ### Build from source
 
@@ -129,7 +129,7 @@ Existing contributions remain visible. GitHub determines which commits count and
 
 ## Contributing
 
-See the [pull request and testing guidelines](CONTRIBUTING.md). GitHub Pixel Studio is distributed under [AGPL-3.0-only](LICENSE).
+See the [pull request and testing guidelines](CONTRIBUTING.md) and the [release process](docs/releasing.md). GitHub Pixel Studio is distributed under [AGPL-3.0-only](LICENSE).
 
 The Leptos editor renders SVG in WebAssembly. Rust crates handle artwork, image conversion, calendar planning and native Git generation. Axum serves the release build and reads the signed-in viewer’s calendar.
 
