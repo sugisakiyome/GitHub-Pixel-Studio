@@ -727,6 +727,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-generator"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "contribution-core",
+ "getrandom 0.2.17",
+ "pixel-core",
+ "serde",
+]
+
+[[package]]
 name = "github-pixel-studio"
 version = "0.1.0"
 dependencies = [
@@ -1556,6 +1567,7 @@ dependencies = [
  "axum",
  "chrono",
  "contribution-core",
+ "git-generator",
  "pixel-core",
  "reqwest",
  "serde",

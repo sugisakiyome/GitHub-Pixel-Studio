@@ -1,0 +1,13 @@
+[package]
+name = "git-generator"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+contribution-core.workspace = true
+chrono.workspace = true
+serde.workspace = true
+getrandom = "0.2"
+
+[dev-dependencies]
+pixel-core.workspace = true

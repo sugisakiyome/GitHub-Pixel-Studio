@@ -184,7 +184,11 @@ fn generate(
             let art = render_text(&text, width, height, &mask, controls.text_options.get())
                 .map_err(|error| error.to_string())?;
             Ok(Some(Generated {
-                name: format!("{} · {}", tr(language, "Text"), text.chars().take(40).collect::<String>()),
+                name: format!(
+                    "{} · {}",
+                    tr(language, "Text"),
+                    text.chars().take(40).collect::<String>()
+                ),
                 art,
             }))
         }
@@ -199,7 +203,7 @@ fn generate(
             )
             .map_err(|error| error.to_string())?;
             Ok(Some(Generated {
-                name: pattern.name().into(),
+                name: tr(language, pattern.name()),
                 art,
             }))
         }

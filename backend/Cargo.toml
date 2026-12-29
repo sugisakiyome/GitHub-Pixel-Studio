@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 contribution-core.workspace = true
+git-generator.workspace = true
 pixel-core.workspace = true
 chrono = { workspace = true, features = ["clock"] }
 serde.workspace = true

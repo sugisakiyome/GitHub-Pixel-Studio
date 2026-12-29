@@ -84,6 +84,528 @@ pub fn tr(language: Language, key: &str) -> String {
             tr(language, "Saved project could not be loaded:")
         );
     }
+    if let Some(tool) = key.strip_suffix(" tool") {
+        return format!("{} {}", tr(language, tool), tr(language, "tool"));
+    }
+    if let Some(index) = key.strip_prefix("Layer ")
+        && index.parse::<usize>().is_ok()
+    {
+        return format!("{} {index}", tr(language, "Layer"));
+    }
+    const EXTRA: &[(&str, &str, &str, &str, &str)] = &[
+        (
+            "Generate Git repository",
+            "生成 Git 仓库",
+            "Git リポジトリを生成",
+            "Générer un dépôt Git",
+            "Создать Git-репозиторий",
+        ),
+        (
+            "Review the date distribution above. Generate a verified, standalone Git bundle locally, then clone and push it yourself.",
+            "检查上方的日期分布。在本地生成经过验证的独立 Git bundle，然后自行克隆并推送。",
+            "上の日付分布を確認してください。検証済みの単独 Git バンドルをローカルで生成し、自分でクローンしてプッシュします。",
+            "Vérifiez la répartition des dates ci-dessus. Générez localement un bundle Git autonome vérifié, puis clonez-le et poussez-le vous-même.",
+            "Проверьте распределение дат выше. Создайте локальный проверенный автономный Git bundle, затем клонируйте и отправьте его самостоятельно.",
+        ),
+        (
+            "Author name",
+            "作者姓名",
+            "作成者名",
+            "Nom de l’auteur",
+            "Имя автора",
+        ),
+        (
+            "Author email (linked to GitHub)",
+            "作者邮箱（关联 GitHub）",
+            "作成者のメールアドレス（GitHub に関連付け）",
+            "E-mail de l’auteur (lié à GitHub)",
+            "Электронная почта автора (связана с GitHub)",
+        ),
+        (
+            "Commit message",
+            "提交说明",
+            "コミットメッセージ",
+            "Message de commit",
+            "Сообщение коммита",
+        ),
+        (
+            "Local commit hour (0–23)",
+            "本地提交时间（0–23 点）",
+            "ローカルのコミット時刻（0～23 時）",
+            "Heure locale du commit (0–23)",
+            "Локальное время коммита (0–23)",
+        ),
+        (
+            "UTC offset in minutes",
+            "UTC 时差（分钟）",
+            "UTC オフセット（分）",
+            "Décalage UTC en minutes",
+            "Смещение UTC в минутах",
+        ),
+        (
+            "Use an email verified on your GitHub account, or its GitHub-provided private noreply email. UTC+08:00 is 480 minutes.",
+            "请使用已在 GitHub 账户验证的邮箱，或 GitHub 提供的私密 noreply 邮箱。UTC+08:00 为 480 分钟。",
+            "GitHub アカウントで認証済みのメールアドレス、または GitHub の非公開 noreply アドレスを使用してください。UTC+08:00 は 480 分です。",
+            "Utilisez une adresse vérifiée sur votre compte GitHub ou l’adresse privée noreply fournie par GitHub. UTC+08:00 correspond à 480 minutes.",
+            "Используйте адрес, подтверждённый в GitHub, или закрытый адрес noreply от GitHub. UTC+08:00 — это 480 минут.",
+        ),
+        (
+            "I reviewed the plan, identity and commit times, and approve local generation.",
+            "我已检查计划、身份信息和提交时间，并批准在本地生成。",
+            "計画、本人情報、コミット時刻を確認し、ローカルでの生成を承認します。",
+            "J’ai vérifié le plan, l’identité et les heures des commits, et j’autorise la génération locale.",
+            "Я проверил план, данные автора и время коммитов и разрешаю локальное создание.",
+        ),
+        (
+            "Generate and download repository",
+            "生成并下载仓库",
+            "リポジトリを生成してダウンロード",
+            "Générer et télécharger le dépôt",
+            "Создать и скачать репозиторий",
+        ),
+        (
+            "Generating and verifying Git history…",
+            "正在生成并验证 Git 历史…",
+            "Git 履歴を生成して検証中…",
+            "Génération et vérification de l’historique Git…",
+            "Создание и проверка истории Git…",
+        ),
+        (
+            "Could not encode generation request.",
+            "无法编码生成请求。",
+            "生成リクエストをエンコードできませんでした。",
+            "Impossible d’encoder la demande de génération.",
+            "Не удалось закодировать запрос на создание.",
+        ),
+        (
+            "Could not reach the local Git backend.",
+            "无法连接本地 Git 后端。",
+            "ローカル Git バックエンドに接続できません。",
+            "Impossible de joindre le backend Git local.",
+            "Не удалось подключиться к локальному Git-бэкенду.",
+        ),
+        (
+            "Repository generation failed.",
+            "仓库生成失败。",
+            "リポジトリの生成に失敗しました。",
+            "Échec de la génération du dépôt.",
+            "Не удалось создать репозиторий.",
+        ),
+        (
+            "Could not read the Git bundle.",
+            "无法读取 Git bundle。",
+            "Git バンドルを読み取れませんでした。",
+            "Impossible de lire le bundle Git.",
+            "Не удалось прочитать Git bundle.",
+        ),
+        (
+            "Could not download the Git bundle.",
+            "无法下载 Git bundle。",
+            "Git バンドルをダウンロードできませんでした。",
+            "Impossible de télécharger le bundle Git.",
+            "Не удалось скачать Git bundle.",
+        ),
+        (
+            "Verified Git bundle downloaded.",
+            "已下载经过验证的 Git bundle。",
+            "検証済みの Git バンドルをダウンロードしました。",
+            "Bundle Git vérifié téléchargé.",
+            "Проверенный Git bundle скачан.",
+        ),
+        (
+            "Generating…",
+            "正在生成…",
+            "生成中…",
+            "Génération…",
+            "Создание…",
+        ),
+        (
+            "Generate & download bundle",
+            "生成并下载 bundle",
+            "バンドルを生成してダウンロード",
+            "Générer et télécharger le bundle",
+            "Создать и скачать bundle",
+        ),
+        (
+            "Clone and publish manually",
+            "手动克隆并发布",
+            "手動でクローンして公開",
+            "Cloner et publier manuellement",
+            "Клонировать и опубликовать вручную",
+        ),
+        (
+            "Create a new, empty GitHub repository owned by you; replace the remote URL below with its URL. Review the history before pushing to its default branch.",
+            "创建一个由你拥有的空 GitHub 仓库，并将下方远程地址替换为它的 URL。推送到默认分支前请检查历史。",
+            "自分が所有する空の GitHub リポジトリを作成し、下のリモート URL をその URL に置き換えてください。デフォルトブランチへプッシュする前に履歴を確認してください。",
+            "Créez un dépôt GitHub vide qui vous appartient et remplacez l’URL distante ci-dessous. Vérifiez l’historique avant de pousser vers sa branche par défaut.",
+            "Создайте новый пустой репозиторий GitHub и замените URL ниже его адресом. Проверьте историю перед отправкой в ветку по умолчанию.",
+        ),
+        (
+            "GitHub can take time to refresh contributions. Existing contributions and GitHub’s color scale affect the final graph.",
+            "GitHub 可能需要一段时间刷新贡献数据。已有贡献和 GitHub 的颜色刻度会影响最终图表。",
+            "GitHub のコントリビューション更新には時間がかかる場合があります。既存の活動と GitHub の色スケールが最終グラフに影響します。",
+            "GitHub peut mettre du temps à actualiser les contributions. Les contributions existantes et l’échelle de couleurs de GitHub influencent le graphique final.",
+            "GitHub может обновлять вклад не сразу. Существующая активность и цветовая шкала GitHub влияют на итоговый график.",
+        ),
+        (
+            "Git author name",
+            "Git 作者姓名",
+            "Git 作成者名",
+            "Nom de l’auteur Git",
+            "Имя автора Git",
+        ),
+        (
+            "Git author email",
+            "Git 作者邮箱",
+            "Git 作成者メールアドレス",
+            "E-mail de l’auteur Git",
+            "Электронная почта автора Git",
+        ),
+        (
+            "Git commit message",
+            "Git 提交说明",
+            "Git コミットメッセージ",
+            "Message de commit Git",
+            "Сообщение коммита Git",
+        ),
+        (
+            "Git commit hour",
+            "Git 提交时间",
+            "Git コミット時刻",
+            "Heure du commit Git",
+            "Время коммита Git",
+        ),
+        (
+            "Git UTC offset",
+            "Git UTC 时差",
+            "Git UTC オフセット",
+            "Décalage UTC Git",
+            "Смещение UTC Git",
+        ),
+        (
+            "Confirm repository generation",
+            "确认生成仓库",
+            "リポジトリ生成を確認",
+            "Confirmer la génération du dépôt",
+            "Подтвердить создание репозитория",
+        ),
+        (
+            "Review repository export",
+            "查看仓库导出",
+            "リポジトリのエクスポートを確認",
+            "Examiner l’export du dépôt",
+            "Проверить экспорт репозитория",
+        ),
+        (
+            "Export repository ↓",
+            "导出仓库 ↓",
+            "リポジトリを書き出す ↓",
+            "Exporter le dépôt ↓",
+            "Экспортировать репозиторий ↓",
+        ),
+        ("Heart", "爱心", "ハート", "Cœur", "Сердце"),
+        ("Star", "星星", "星", "Étoile", "Звезда"),
+        ("Flower", "花朵", "花", "Fleur", "Цветок"),
+        ("Smiley", "笑脸", "笑顔", "Sourire", "Улыбка"),
+        ("Cat", "猫", "猫", "Chat", "Кот"),
+        ("Rabbit", "兔子", "うさぎ", "Lapin", "Кролик"),
+        ("Robot", "机器人", "ロボット", "Robot", "Робот"),
+        (
+            "Alien",
+            "外星人",
+            "宇宙人",
+            "Extraterrestre",
+            "Инопланетянин",
+        ),
+        ("Diamond", "菱形", "ひし形", "Losange", "Ромб"),
+        (
+            "Checkerboard",
+            "棋盘格",
+            "市松模様",
+            "Damier",
+            "Шахматная доска",
+        ),
+        ("Wave", "波浪", "波", "Vague", "Волна"),
+        (
+            "Nature & symbols",
+            "自然与符号",
+            "自然と記号",
+            "Nature et symboles",
+            "Природа и символы",
+        ),
+        (
+            "Characters",
+            "角色",
+            "キャラクター",
+            "Personnages",
+            "Персонажи",
+        ),
+        ("Animals", "动物", "動物", "Animaux", "Животные"),
+        ("Geometry", "几何", "図形", "Géométrie", "Геометрия"),
+        (
+            "Generate artwork",
+            "生成图稿",
+            "作品を生成",
+            "Générer une illustration",
+            "Создать изображение",
+        ),
+        (
+            "Retain matching dates when switching dated ranges",
+            "切换日期范围时保留匹配的日期",
+            "日付範囲を切り替えるとき一致する日付を保持",
+            "Conserver les dates correspondantes lors du changement de période",
+            "Сохранять совпадающие даты при смене диапазона",
+        ),
+        (
+            "Artwork properties",
+            "图稿属性",
+            "作品のプロパティ",
+            "Propriétés de l’illustration",
+            "Свойства изображения",
+        ),
+        (
+            "Design levels · GitHub snapshot for",
+            "设计等级 · GitHub 快照：",
+            "デザインレベル · GitHub スナップショット：",
+            "Niveaux du design · instantané GitHub pour",
+            "Уровни дизайна · снимок GitHub для",
+        ),
+        (
+            "Design estimate · no GitHub snapshot",
+            "设计估算 · 无 GitHub 快照",
+            "デザインの推定 · GitHub スナップショットなし",
+            "Estimation du design · aucun instantané GitHub",
+            "Оценка дизайна · нет снимка GitHub",
+        ),
+        (
+            "Close GitHub panel",
+            "关闭 GitHub 面板",
+            "GitHub パネルを閉じる",
+            "Fermer le panneau GitHub",
+            "Закрыть панель GitHub",
+        ),
+        (
+            "Commit plan downloaded",
+            "已下载提交计划",
+            "コミット計画をダウンロードしました",
+            "Plan de commits téléchargé",
+            "План коммитов скачан",
+        ),
+        (
+            "Could not download commit plan",
+            "无法下载提交计划",
+            "コミット計画をダウンロードできませんでした",
+            "Impossible de télécharger le plan de commits",
+            "Не удалось скачать план коммитов",
+        ),
+        (
+            "Invalid Git author name or email.",
+            "Git 作者姓名或邮箱无效。",
+            "Git 作成者名またはメールアドレスが無効です。",
+            "Nom ou e-mail de l’auteur Git invalide.",
+            "Недопустимое имя или адрес автора Git.",
+        ),
+        (
+            "Invalid commit message, hour or UTC offset.",
+            "提交说明、时间或 UTC 时差无效。",
+            "コミットメッセージ、時刻、UTC オフセットが無効です。",
+            "Message, heure ou décalage UTC du commit invalide.",
+            "Недопустимое сообщение, время коммита или смещение UTC.",
+        ),
+        (
+            "Invalid timezone offset.",
+            "时区时差无效。",
+            "タイムゾーンのオフセットが無効です。",
+            "Décalage de fuseau horaire invalide.",
+            "Недопустимое смещение часового пояса.",
+        ),
+        (
+            "A dated plan is required.",
+            "需要包含日期的计划。",
+            "日付付きの計画が必要です。",
+            "Un plan avec des dates est requis.",
+            "Требуется план с датами.",
+        ),
+        (
+            "Commit plan exceeds generation limits or is invalid.",
+            "提交计划超出生成限制或无效。",
+            "コミット計画が生成上限を超えているか無効です。",
+            "Le plan de commits dépasse les limites ou est invalide.",
+            "План коммитов превышает ограничения или недопустим.",
+        ),
+        (
+            "Invalid commit dates or budget.",
+            "提交日期或预算无效。",
+            "コミット日付または予算が無効です。",
+            "Dates de commit ou budget invalides.",
+            "Недопустимые даты коммитов или бюджет.",
+        ),
+        (
+            "Invalid date.",
+            "日期无效。",
+            "日付が無効です。",
+            "Date invalide.",
+            "Недопустимая дата.",
+        ),
+        (
+            "Commit plan row is inconsistent.",
+            "提交计划中的一行数据不一致。",
+            "コミット計画の行に不整合があります。",
+            "Une ligne du plan de commits est incohérente.",
+            "Строка плана коммитов противоречива.",
+        ),
+        (
+            "Missing or invalid baseline contribution count.",
+            "缺少基准贡献数或数值无效。",
+            "基準となるコントリビューション数がないか無効です。",
+            "Nombre de contributions de référence manquant ou invalide.",
+            "Отсутствует или недопустимо исходное число вкладов.",
+        ),
+        (
+            "Invalid commit time.",
+            "提交时间无效。",
+            "コミット時刻が無効です。",
+            "Heure de commit invalide.",
+            "Недопустимое время коммита.",
+        ),
+        (
+            "Invalid commit timezone.",
+            "提交时区无效。",
+            "コミットのタイムゾーンが無効です。",
+            "Fuseau horaire du commit invalide.",
+            "Недопустимый часовой пояс коммита.",
+        ),
+        (
+            "Commit dates must be in the past.",
+            "提交日期必须早于当前日期。",
+            "コミット日は過去の日付である必要があります。",
+            "Les dates de commit doivent être passées.",
+            "Даты коммитов должны быть в прошлом.",
+        ),
+        (
+            "Commit plan is empty or total differs.",
+            "提交计划为空或总数不一致。",
+            "コミット計画が空か合計が一致しません。",
+            "Le plan de commits est vide ou le total diffère.",
+            "План коммитов пуст или итог не совпадает.",
+        ),
+        (
+            "Git operation timed out.",
+            "Git 操作超时。",
+            "Git 操作がタイムアウトしました。",
+            "L’opération Git a expiré.",
+            "Время операции Git истекло.",
+        ),
+        (
+            "Generated commit count differs from plan.",
+            "生成的提交数量与计划不符。",
+            "生成されたコミット数が計画と一致しません。",
+            "Le nombre de commits générés diffère du plan.",
+            "Число созданных коммитов отличается от плана.",
+        ),
+        (
+            "Generated commit metadata differs from plan.",
+            "生成的提交元数据与计划不符。",
+            "生成されたコミットのメタデータが計画と一致しません。",
+            "Les métadonnées des commits générés diffèrent du plan.",
+            "Метаданные созданных коммитов отличаются от плана.",
+        ),
+        (
+            "Temporary directory allocation failed.",
+            "无法分配临时目录。",
+            "一時ディレクトリを確保できませんでした。",
+            "Échec de l’allocation du dossier temporaire.",
+            "Не удалось выделить временную папку.",
+        ),
+        (
+            "Unable to allocate a fresh repository directory.",
+            "无法分配新的仓库目录。",
+            "新しいリポジトリ用ディレクトリを確保できません。",
+            "Impossible d’allouer un nouveau dossier de dépôt.",
+            "Не удалось выделить новую папку репозитория.",
+        ),
+        (
+            "The plan or its contribution snapshot is outdated. Refresh GitHub data and review a new plan.",
+            "计划或贡献快照已过期。请刷新 GitHub 数据并检查新计划。",
+            "計画またはコントリビューションのスナップショットが古くなっています。GitHub データを更新して新しい計画を確認してください。",
+            "Le plan ou l’instantané des contributions est obsolète. Actualisez les données GitHub et vérifiez un nouveau plan.",
+            "План или снимок вкладов устарел. Обновите данные GitHub и проверьте новый план.",
+        ),
+        (
+            "The plan does not meet the generation limits. Review the plan before generating.",
+            "计划不符合生成限制。请在生成前检查计划。",
+            "計画が生成上限を満たしていません。生成前に計画を確認してください。",
+            "Le plan ne respecte pas les limites de génération. Vérifiez-le avant de continuer.",
+            "План не соответствует ограничениям создания. Проверьте его перед запуском.",
+        ),
+        (
+            "Confirm the exact commit plan before generating a repository.",
+            "生成仓库前请确认确切的提交计划。",
+            "リポジトリ生成前に正確なコミット計画を確認してください。",
+            "Confirmez le plan exact de commits avant de générer le dépôt.",
+            "Подтвердите точный план коммитов перед созданием репозитория.",
+        ),
+        (
+            "Add layer",
+            "添加图层",
+            "レイヤーを追加",
+            "Ajouter un calque",
+            "Добавить слой",
+        ),
+        (
+            "Delete active layer",
+            "删除当前图层",
+            "選択中のレイヤーを削除",
+            "Supprimer le calque actif",
+            "Удалить активный слой",
+        ),
+        ("Zoom", "缩放", "ズーム", "Zoom", "Масштаб"),
+        ("Scroll", "滚动", "スクロール", "Défilement", "Прокрутка"),
+        ("Space", "空格", "スペース", "Espace", "Пробел"),
+        ("pixels", "像素", "ピクセル", "pixels", "пикселей"),
+        (
+            "GitHub Pixel Studio · Local workspace",
+            "GitHub Pixel Studio · 本地工作区",
+            "GitHub Pixel Studio · ローカルワークスペース",
+            "GitHub Pixel Studio · espace de travail local",
+            "GitHub Pixel Studio · локальная рабочая область",
+        ),
+        ("tool", "工具", "ツール", "outil", "инструмент"),
+        ("dates", "个日期", "日付", "dates", "дат"),
+        ("Layer", "图层", "レイヤー", "Calque", "Слой"),
+        (
+            "GitHub Pixel Studio artwork",
+            "GitHub Pixel Studio 图稿",
+            "GitHub Pixel Studio の作品",
+            "Illustration GitHub Pixel Studio",
+            "Изображение GitHub Pixel Studio",
+        ),
+        (
+            "Use API colors",
+            "使用 API 颜色",
+            "API カラーを使用",
+            "Utiliser les couleurs de l’API",
+            "Использовать цвета API",
+        ),
+        (
+            "Fetch contributions and calculate a plan first.",
+            "请先获取贡献数据并计算计划。",
+            "先にコントリビューションを取得して計画を計算してください。",
+            "Récupérez les contributions et calculez d’abord un plan.",
+            "Сначала загрузите данные о вкладах и рассчитайте план.",
+        ),
+    ];
+    if language != Language::English
+        && let Some((_, zh, ja, fr, ru)) = EXTRA.iter().find(|entry| entry.0 == key)
+    {
+        return match language {
+            Language::Chinese => (*zh).to_owned(),
+            Language::Japanese => (*ja).to_owned(),
+            Language::French => (*fr).to_owned(),
+            Language::Russian => (*ru).to_owned(),
+            Language::English => key.to_owned(),
+        };
+    }
     let translated = match (language, key) {
         (Language::Chinese, "Drawing tools") => "绘图工具",
         (Language::Japanese, "Drawing tools") => "描画ツール",
@@ -357,7 +879,7 @@ pub fn tr(language: Language, key: &str) -> String {
             "在网格上绘制 · 按住空格并拖动以平移"
         }
         (Language::Japanese, "Draw on the grid · Space + drag to pan") => {
-            "グリッドに描画 · Space を押しながらドラッグで移動"
+            "グリッドに描画 · スペースキーを押しながらドラッグで移動"
         }
         (Language::French, "Draw on the grid · Space + drag to pan") => {
             "Dessinez sur la grille · Espace + glisser pour déplacer"
@@ -1800,5 +2322,28 @@ mod tests {
         assert!(date_label(Language::French, date).contains("mars"));
         assert_eq!(day_name(Language::Russian, 1), "Пн");
         assert_eq!(month_name(Language::Japanese, "Jan"), "1月");
+    }
+    #[test]
+    fn repository_export_and_generator_templates_are_localized() {
+        for language in [
+            Language::Chinese,
+            Language::Japanese,
+            Language::French,
+            Language::Russian,
+        ] {
+            for key in [
+                "Generate Git repository",
+                "Confirm repository generation",
+                "Generating and verifying Git history…",
+                "Verified Git bundle downloaded.",
+                "Could not reach the local Git backend.",
+                "Heart",
+                "Nature & symbols",
+                "Layer 1",
+                "GitHub Pixel Studio artwork",
+            ] {
+                assert_ne!(tr(language, key), key, "{language:?}: {key}");
+            }
+        }
     }
 }

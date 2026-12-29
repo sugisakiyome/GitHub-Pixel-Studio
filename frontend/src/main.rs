@@ -61,7 +61,7 @@ fn Toolbar(studio: Studio) -> impl IntoView {
             {Tool::ALL.into_iter().map(|tool| view! {
                 <button type="button" class="tool" class:active=move || studio.tool.get() == tool
                     aria-pressed=move || (studio.tool.get() == tool).to_string()
-                    title=move || format!("{} ({})", tr(language.get(), tool.label()), tool.key()) aria-label=move || format!("{} tool", tr(language.get(), tool.label()))
+                    title=move || format!("{} ({})", tr(language.get(), tool.label()), tool.key()) aria-label=move || tr(language.get(), &format!("{} tool", tool.label()))
                     on:click=move |_| studio.set_tool(tool)>
                     <ToolIcon tool=tool/><span>{move || tr(language.get(), tool.label())}</span>
                 </button>
@@ -83,7 +83,7 @@ fn Header(
     view! {
         <header class="topbar">
             <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>"GitHub "<b>"Pixel Studio"</b></span></div>
-            <nav class="generator-actions" aria-label="Generate artwork">
+                <nav class="generator-actions" aria-label=move || tr(language.get(), "Generate artwork")>
                 {GeneratorTab::ALL.into_iter().map(|tab| view! {
                     <button class="button generator-launch" aria-label=move || tr(language.get(), tab.title()) on:click=move |_| generator.set(Some(tab))>
                         <GeneratorIcon tab=tab/><span>{move || tr(language.get(), tab.label())}</span>
@@ -94,7 +94,7 @@ fn Header(
                 </button>
             </nav>
             <div class="file-actions">
-                <label class="language-picker"><span><T text="Language"/></span><select aria-label="Language" prop:value=move || language.get().code() on:change=move |event| {
+                <label class="language-picker"><span><T text="Language"/></span><select aria-label=move || tr(language.get(), "Language") prop:value=move || language.get().code() on:change=move |event| {
                     let value = event_target_value(&event);
                     let choice = Language::ALL.into_iter().find(|item| item.code() == value).unwrap_or(Language::English);
                     language.set(choice); save_language(choice);
@@ -136,7 +136,7 @@ fn Header(
                         }
                     }/>
                 <button class="button quiet this-year" on:click=move |_| studio.apply_range(Range::Year(studio.today.year()))><T text="This year"/></button>
-                <label class="check-label" title="Retain matching dates when switching dated ranges"><input type="checkbox" prop:checked=move || studio.preserve_dates.get() on:change=move |event| studio.preserve_dates.set(event_target_checked(&event))/><T text="Keep dates"/></label>
+                <label class="check-label" title=move || tr(language.get(), "Retain matching dates when switching dated ranges")><input type="checkbox" prop:checked=move || studio.preserve_dates.get() on:change=move |event| studio.preserve_dates.set(event_target_checked(&event))/><T text="Keep dates"/></label>
             </div>
             <div class="command-group zoom-actions">
                 <button class="icon-button" aria-label=move || tr(language.get(), "Zoom out") disabled=move || { studio.zoom.get() <= MIN_ZOOM } on:click=move |_| studio.zoom_at(studio.zoom.get_untracked() / 1.25, None)>"−"</button>
@@ -215,7 +215,7 @@ fn EditorCanvas(studio: Studio, calendar: Memo<Calendar>, art: Memo<PixelArt>) -
     view! {
         <section class="canvas-panel">
             <div class="panel-heading canvas-heading">
-                <div><h2><T text="Canvas"/></h2><span>{move || format!("{} × 7 pixels", calendar.get().width())}</span></div>
+                <div><h2><T text="Canvas"/></h2><span>{move || format!("{} × 7 {}", calendar.get().width(), tr(language.get(), "pixels"))}</span></div>
                 <span class="canvas-hint"><T text="Draw on the grid · Space + drag to pan"/></span>
             </div>
             <div id="canvas-viewport" class="canvas-viewport"
@@ -289,7 +289,7 @@ fn ContributionPreview(
                     {move || graph_cells(&calendar.get(), art, studio.today, true, language.get())}
                 </svg>
             </div>
-            <div class="preview-footer"><span class="muted">{move||integration.connected_login(&calendar.get()).map(|login|format!("Design levels · GitHub snapshot for @{login}")).unwrap_or_else(||"Design estimate · no GitHub snapshot".into())}</span>
+                <div class="preview-footer"><span class="muted">{move||integration.connected_login(&calendar.get()).map(|login|format!("{} @{login}",tr(language.get(),"Design levels · GitHub snapshot for"))).unwrap_or_else(||tr(language.get(),"Design estimate · no GitHub snapshot"))}</span>
                 <div class="legend"><span><T text="Less"/></span>{Level::ALL.map(|level| view! { <span class="legend-chip" style:background=color(level)></span> })}<span><T text="More"/></span></div>
             </div>
         </section>
@@ -317,7 +317,7 @@ fn Inspector(studio: Studio) -> impl IntoView {
         })
     });
     view! {
-        <aside class="inspector" aria-label="Artwork properties">
+        <aside class="inspector" aria-label=move || tr(language.get(), "Artwork properties")>
             <section class="inspector-section color-panel">
                 <h2><T text="Contribution level"/></h2><p class="section-help"><T text="Five GitHub intensity levels"/></p>
                 <div class="palette">
@@ -359,13 +359,14 @@ fn Inspector(studio: Studio) -> impl IntoView {
                             let hide_name = name.clone();
                             let select_name = name.clone();
                             let rename_name = name.clone();
+                            let field_name = name.clone();
                             view! {
                             <div class="layer-row" class:active=(i == active)>
-                                <button class="visibility-button" class:hidden-layer=(!visible) aria-label=move || format!("{} {hide_name}", tr(language.get(), if visible { "Hide" } else { "Show" })) title=move || tr(language.get(), "Toggle layer visibility") on:click=move |_| studio.edit(|p| p.layers.toggle(i))>
+                                <button class="visibility-button" class:hidden-layer=(!visible) aria-label=move || format!("{} {}", tr(language.get(), if visible { "Hide" } else { "Show" }), tr(language.get(), &hide_name)) title=move || tr(language.get(), "Toggle layer visibility") on:click=move |_| studio.edit(|p| p.layers.toggle(i))>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
                                 </button>
-                                <button class="layer-select" aria-label=move || format!("{} {select_name}", tr(language.get(), "Select")) aria-pressed=(i == active).to_string() on:click=move |_| studio.select_layer(i)><span class="layer-thumbnail"></span></button>
-                                <input class="layer-name" aria-label=move || format!("{} {rename_name}", tr(language.get(), "Rename")) title=move || tr(language.get(), "Rename layer") value=name on:change=move |event| { let name = event_target_value(&event); studio.edit(|p| { p.layers.rename(i, &name); }); }/>
+                                <button class="layer-select" aria-label=move || format!("{} {}", tr(language.get(), "Select"), tr(language.get(), &select_name)) aria-pressed=(i == active).to_string() on:click=move |_| studio.select_layer(i)><span class="layer-thumbnail"></span></button>
+                                <input class="layer-name" aria-label=move || format!("{} {}", tr(language.get(), "Rename"), tr(language.get(), &rename_name)) title=move || tr(language.get(), "Rename layer") prop:value=move || tr(language.get(), &field_name) on:change=move |event| { let name = event_target_value(&event); studio.edit(|p| { p.layers.rename(i, &name); }); }/>
                             </div>
                         }}).collect_view()
                     }}
@@ -377,7 +378,7 @@ fn Inspector(studio: Studio) -> impl IntoView {
                 </div>
             </section>
             <section class="inspector-section shortcuts"><h2><T text="Shortcuts"/></h2>
-                <div><span><T text="Undo / Redo"/></span><kbd>"Ctrl Z / ⇧ Z"</kbd></div><div><span><T text="Pan"/></span><kbd>"Space"</kbd></div><div><span><T text="Zoom"/></span><kbd><T text="Scroll"/></kbd></div>
+                <div><span><T text="Undo / Redo"/></span><kbd>"Ctrl Z / ⇧ Z"</kbd></div><div><span><T text="Pan"/></span><kbd><T text="Space"/></kbd></div><div><span><T text="Zoom"/></span><kbd><T text="Scroll"/></kbd></div>
             </section>
         </aside>
     }
