@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     strategy:
@@ -21,3 +24,14 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build -p github-pixel-studio --target wasm32-unknown-unknown --locked
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+      - name: Build and exercise the release editor in Chrome
+        if: runner.os == 'Linux'
+        timeout-minutes: 30
+        run: |
+          cargo install trunk --version 0.22.3 --locked
+          (cd frontend && trunk build --release --locked --skip-version-check)
+          node tests/browser.mjs

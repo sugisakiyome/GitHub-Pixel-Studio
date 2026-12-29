@@ -77,7 +77,7 @@ fn Header(
 ) -> impl IntoView {
     view! {
         <header class="topbar">
-            <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>"GitHub "<b>"Pixel Studio"</b></span></div>
+            <div class="brand"><img src="logo-mark.svg" width="34" height="34" alt=""/><span>"GitHub "<b>"Pixel Studio"</b></span></div>
             <nav class="generator-actions" aria-label="Generate artwork">
                 {GeneratorTab::ALL.into_iter().map(|tab| view! {
                     <button class="button generator-launch" aria-label=tab.title() on:click=move |_| generator.set(Some(tab))>
@@ -447,7 +447,7 @@ fn App() -> impl IntoView {
             </main>
             <footer class="statusbar"><span role="status"><i></i>{move || studio.status.get()}</span><span>{move || format!("{} × 7 · {} layers", calendar.get().width(), studio.session.with(|s| s.project.layers.len()))}</span><span>"GitHub Pixel Studio · Local workspace"</span></footer>
             <GeneratorDialog studio=studio tab=generator/>
-            <GithubDialog studio=studio state=integration/>
+            <GithubDialog studio=studio state=integration calendar=calendar target=art/>
         </div>
     }
 }

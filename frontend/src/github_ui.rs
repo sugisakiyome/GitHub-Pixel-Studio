@@ -629,14 +629,13 @@ fn RepositoryExport(
 }
 
 #[component]
-pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
+pub fn GithubDialog(
+    studio: Studio,
+    state: Integration,
+    calendar: Memo<Calendar>,
+    target: Memo<PixelArt>,
+) -> impl IntoView {
     let dialog_ref = NodeRef::<html::Dialog>::new();
-    let calendar = Memo::new(move |_| studio.session.with(|session| session.project.calendar()));
-    let target = Memo::new(move |_| {
-        studio
-            .session
-            .with(|session| session.project.layers.composite())
-    });
     Effect::new(move |_| {
         let open = state.open.get();
         if let Some(dialog) = dialog_ref.get() {
@@ -651,6 +650,10 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
         }
     });
     let plan = Memo::new(move |_| {
+        // A stroke only needs the editor and its preview while the panel is closed.
+        if !state.open.get() {
+            return Ok(None);
+        }
         let calendar = calendar.get();
         let Some(snapshot) = current_snapshot(state, &calendar) else {
             return Ok(None);
@@ -682,6 +685,7 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
                         <div><span>"Estimated added commits"</span><strong data-stat="add">{move||plan.get().ok().flatten().map(|plan|plan.summary.requested_commits.to_string()).unwrap_or_else(||"—".into())}</strong></div>
                         <div><span>"Predicted matching dates"</span><strong data-stat="matches">{move||plan.get().ok().flatten().map(|plan|format!("{}/{}",plan.summary.matching_days,plan.summary.known_days)).unwrap_or_else(||"—".into())}</strong></div>
                     </div>
+                    <Show when=move || state.open.get()>
                     <div class="integration-graphs">
                         <section class="integration-graph"><div><h3>"Actual GitHub contributions"</h3><label class="generator-check api-palette"><input type="checkbox" aria-label="Use API colors" prop:checked=move||state.api_palette.get() on:change=move|event|state.api_palette.set(event_target_checked(&event))/>"API colors"</label></div>
                             {move||{let cal=calendar.get();let snapshot=current_snapshot(state,&cal);view!{<CalendarGraph kind=GraphKind::Actual calendar=cal target=target.get() snapshot=snapshot plan=None api_palette=state.api_palette.get()/>}}}
@@ -715,6 +719,7 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
                         }}
                         <p class="generator-note">"GitHub assigns contribution levels relative to calendar activity. Forecasts are estimates, not guaranteed colors. Planning does not create or push Git history."</p>
                     </div>
+                    </Show>
                     <PlanTable state=state plan=plan/>
                     <RepositoryExport plan=plan open=state.open/>
                 </div>

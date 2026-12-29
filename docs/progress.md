@@ -73,3 +73,15 @@ Phase 3 source is published on `main` at `a1de615`.
 The editor binds explicit approval to the current plan and author settings. The local backend rebuilds the plan against its authenticated snapshot, checks the budget and runs one isolated generation at a time. The native crate streams commits into a new Git repository and checks the resulting history before returning a cloneable bundle containing `main` and `HEAD`. Publication is manual.
 
 52 workspace Rust tests passed on Windows, including real Git clones, Unicode identities and messages, leap days, UTC offsets from −12 to +14, timeout cleanup, deterministic history, existing repository isolation, stale snapshots and approval failures. Formatting, strict Clippy and the Trunk release build passed. A Chromium run on a real 2024 calendar exercised 17 checks and downloaded a 720-commit bundle covering 72 dates. The offline clone matched the planned count, test email, message and UTC+08:00 schedule. Native profile rendering after publication has not been tested.
+
+## Phase 5 — responsive layout and browser regression coverage
+
+Local Chrome tests at 320, 390, 768, 1024 and 1440 px passed 286 layout and interaction checks across the editor, generators, plan table and repository export. The test used a real 2024 snapshot and a nonempty plan. The updated layout wraps long toolbars, keeps the export controls reachable and scrolls commands within the dialog.
+
+The app now uses the studio mark in its header and favicon. The GitHub panel shares the editor's composited artwork and only mounts the comparison graphs and computes the plan when open. The browser regression suite checks that reopening shows the correct design and requires fresh approval.
+
+### Repeatable browser checks
+
+Build the release editor with `trunk build --release --locked` from `frontend`. From the repository root run `node tests/browser.mjs` with Node 22.4+ and Chrome installed. Set `CHROME_BIN` to the executable path if the command is different from `google-chrome`. The test serves the built files on an ephemeral loopback port, uses a disposable browser profile and supplies a deterministic empty leap-year calendar. It exercises a real mouse stroke, matching preview, undo/redo, text layer insertion, reload, planning, approval invalidation and mobile widths. No GitHub credentials are required.
+
+The Windows and Ubuntu GitHub Actions jobs for `c8dbf99` were blocked before startup by the account billing or spending limit. The browser step is configured for Linux. Local checks and hosted CI results are tracked separately.
