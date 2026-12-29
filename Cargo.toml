@@ -1,11 +1,17 @@
 [workspace]
-members = ["frontend", "backend", "crates/pixel-core", "crates/contribution-core", "crates/image-processing", "crates/git-generator"]
+members = ["frontend", "backend", "desktop", "crates/pixel-core", "crates/contribution-core", "crates/image-processing", "crates/git-generator"]
 resolver = "3"
 
 [workspace.package]
 license = "AGPL-3.0-only"
 version = "0.1.0"
 edition = "2024"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"
 
 [workspace.dependencies]
 pixel-core = { path = "crates/pixel-core" }

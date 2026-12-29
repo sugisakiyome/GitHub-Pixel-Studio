@@ -64,6 +64,8 @@
 
 **Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md)
 
+**Tauri 2 桌面版** · 桌面版在独立窗口中打开同一套编辑器。在软件内使用 GitHub 登录，然后生成提交、创建或选择仓库并推送，无需离开窗口。桌面版仅支持 GitHub 这一种登录方式。[桌面版构建与 GitHub 登录](docs/installation.md#桌面版)
+
 在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。[查看手机界面](docs/media/mobile-zh.png)
 
 ### 从源码构建
@@ -102,7 +104,7 @@ cargo run -p pixel-studio-backend --locked -- --use-gh
 1. 在有日期的画布上打开 GitHub 面板，点击 **Fetch contributions**。比较实际、目标和预测图，选择观测、固定或相对阈值。
 2. **核对日期和数量。** 计划器只补足正差额。默认每日上限 100 次，总计 5,000 次。硬上限为每日 1,000 次，总计 20,000 次。快照超过 15 分钟后需要刷新。
 3. **确认本地生成。** 填写 Git 作者名、与 GitHub 账号关联的邮箱、提交消息、本地小时和以分钟计的 UTC 偏移量。核对计划后下载已验证的 Bundle。提交历史会包含作者信息。
-4. **手动发布。** 在自己账号下创建一个空的独立仓库，使用 `main` 作为默认分支。先检查本地克隆的历史，再替换下方地址，确认后自行推送。
+4. **发布。** 桌面版可在软件内创建或选择仓库，核对其 `main` 分支后确认推送。便携版和浏览器流程仍会下载已验证的 Bundle，供你手动克隆并推送。
 
 ```sh
 git clone pixel-studio-artwork.bundle pixel-artwork
@@ -145,7 +147,7 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 [技术架构](docs/architecture.md) · [测试和进度](docs/progress.md) · [灵感来源 GitGreen](https://github.com/aklo360/gitgreen)
 ## 项目状态
 
-**积极开发中 · workspace 版本 0.1.0 · 尚无带标签的 GitHub Release。** 编辑器、图片/文字/模板生成、贡献规划和本地 Git Bundle 生成功能均已实现并在本地验证。GitHub Actions 已配置；托管 CI 运行仍受仓库账户的账单限制影响。
+**积极开发中 · workspace 版本 0.1.0 · 尚无带标签的 GitHub Release。** 编辑器、图片/文字/模板生成、贡献规划、本地 Git Bundle 生成、Windows 便携版和 Tauri 2 桌面版均已实现。GitHub Actions 已配置；托管 CI 运行仍受仓库账户的账单限制影响。
 
 ## 许可证与联系
 

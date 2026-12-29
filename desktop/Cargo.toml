@@ -1,0 +1,21 @@
+[package]
+name = "github-pixel-studio-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tauri 2 desktop host for GitHub Pixel Studio"
+default-run = "github-pixel-studio-desktop"
+
+[features]
+default = []
+embed = ["pixel-studio-backend/embed"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+pixel-studio-backend = { path = "../backend", features = ["desktop"] }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+serde_json = "1"
+axum = "0.8"

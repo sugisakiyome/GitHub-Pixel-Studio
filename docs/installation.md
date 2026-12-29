@@ -71,6 +71,48 @@ cargo build -p pixel-studio-backend --release --locked --features portable
 
 The Cargo-built binary on Windows is `target/release/pixel-studio-backend.exe`. The distribution package uses the product name `GitHub-Pixel-Studio.exe`.
 
+### Desktop app
+
+The Tauri 2 desktop app hosts the same editor in its own window. Install Git 2.28 or newer, stable Rust, and the platform WebView (WebView2 on Windows, WebKitGTK 4.1 on Linux). Then build the release editor and the desktop host:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install trunk --version 0.22.3 --locked
+cd frontend
+trunk build --release --locked
+cd ..
+cargo build -p github-pixel-studio-desktop --release --locked --features embed
+```
+
+On Linux the binary is `target/release/github-pixel-studio-desktop`. On Windows it is `target/release/github-pixel-studio-desktop.exe`. `cargo install tauri-cli --version "^2" --locked` and `cargo tauri build` from `desktop/` can also produce an installer after the frontend release build.
+
+#### GitHub OAuth App
+
+Desktop sign-in uses GitHub's device flow, so the desktop binary does not contain a client secret. The repository owner must register an OAuth App:
+
+1. Open [GitHub Developer settings → OAuth Apps](https://github.com/settings/developers) and create a new OAuth App.
+2. Set the homepage URL to `https://github.com/sugisakiyome/GitHub-Pixel-Studio` or another URL you control.
+3. Set the authorization callback URL to `https://github.com/login/device`. Device flow does not redirect to this URL, but GitHub still requires a callback value.
+4. Enable **Device Flow** on the OAuth App.
+5. Copy the **Client ID**. Do not put the client secret in the app, environment files or the repository.
+
+Provide the client ID in one of these ways:
+
+- Set `GITHUB_PIXEL_STUDIO_CLIENT_ID` before launching the desktop app.
+- Copy `desktop/oauth.example.json` to `oauth.json` beside the desktop executable, or to the per-user config directory `github-pixel-studio/oauth.json`, and replace the placeholder with your client ID.
+
+The app requests the `repo` and `read:user` scopes so it can read the signed-in calendar, create a repository and push. After you approve the device code at [https://github.com/login/device](https://github.com/login/device), the token is stored in the operating system credential store when available, otherwise in an owner-only file under the user config directory. The token is never written to project JSON, logs or Git remotes.
+
+#### In-app publish path
+
+1. Sign in with GitHub. This is the only desktop sign-in method.
+2. Fetch contributions, review the plan and approve generation.
+3. Generate the verified history.
+4. Create a new repository or choose one you own.
+5. Confirm the displayed `https://github.com/<login>/<repo>` target and the `main` branch, then push. The app never force-pushes.
+
+The portable browser workflow remains available and still uses GitHub CLI or `GITHUB_TOKEN` / `GH_TOKEN`.
+
 See the [README](../README.md) for the artwork-to-GitHub workflow and [troubleshooting](troubleshooting.md#english) for startup, authentication and export issues.
 
 ## 简体中文
@@ -141,5 +183,47 @@ cargo build -p pixel-studio-backend --release --locked --features portable
 ```
 
 Windows 平台由 Cargo 生成的二进制文件位于 `target/release/pixel-studio-backend.exe`。便携包中的可执行文件使用产品名称 `GitHub-Pixel-Studio.exe`。
+
+### 桌面版
+
+Tauri 2 桌面版会在独立窗口中打开同一套编辑器。请安装 Git 2.28 或更高版本、稳定版 Rust，以及系统 WebView（Windows 使用 WebView2，Linux 使用 WebKitGTK 4.1）。然后构建发布版编辑器和桌面程序：
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install trunk --version 0.22.3 --locked
+cd frontend
+trunk build --release --locked
+cd ..
+cargo build -p github-pixel-studio-desktop --release --locked --features embed
+```
+
+Linux 生成的程序位于 `target/release/github-pixel-studio-desktop`，Windows 则为 `target/release/github-pixel-studio-desktop.exe`。也可以安装 `cargo install tauri-cli --version "^2" --locked`，在完成前端发布构建后于 `desktop/` 目录运行 `cargo tauri build` 生成安装包。
+
+#### GitHub OAuth App
+
+桌面版使用 GitHub 设备码流程登录，因此桌面程序不包含 client secret。仓库所有者需要注册一个 OAuth App：
+
+1. 打开 [GitHub Developer settings → OAuth Apps](https://github.com/settings/developers) 并创建新的 OAuth App。
+2. 主页 URL 可填写 `https://github.com/sugisakiyome/GitHub-Pixel-Studio` 或你控制的其他地址。
+3. 授权回调 URL 填写 `https://github.com/login/device`。设备码流程不会跳转到该地址，但 GitHub 仍要求填写回调值。
+4. 为该 OAuth App 启用 **Device Flow**。
+5. 复制 **Client ID**。不要把 client secret 写入应用、环境文件或仓库。
+
+可通过以下任一方式提供 client ID：
+
+- 启动桌面版前设置 `GITHUB_PIXEL_STUDIO_CLIENT_ID`。
+- 将 `desktop/oauth.example.json` 复制为桌面程序旁的 `oauth.json`，或复制到用户配置目录 `github-pixel-studio/oauth.json`，并把占位符替换为你的 client ID。
+
+应用会请求 `repo` 与 `read:user` 权限，以便读取已登录账户的贡献日历、创建仓库并推送。你在 [https://github.com/login/device](https://github.com/login/device) 批准设备码后，令牌会优先保存到操作系统凭据库；若凭据库不可用，则写入用户配置目录中仅所有者可读写的文件。令牌不会写入工程 JSON、日志或 Git 远程地址。
+
+#### 软件内发布流程
+
+1. 使用 GitHub 登录。这是桌面版唯一的登录方式。
+2. 获取贡献数据，核对计划并确认生成。
+3. 生成已校验的提交历史。
+4. 创建新仓库，或选择你拥有的现有仓库。
+5. 确认界面显示的 `https://github.com/<login>/<repo>` 目标和 `main` 分支后再推送。应用不会强制推送。
+
+便携版浏览器流程仍然可用，并继续使用 GitHub CLI 或 `GITHUB_TOKEN` / `GH_TOKEN`。
 
 查看[中文 README](../README.zh-CN.md)了解从作品到 GitHub 的完整流程，或通过[常见问题与排障](troubleshooting.md#简体中文)解决启动、认证和导出问题。

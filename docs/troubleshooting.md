@@ -25,6 +25,14 @@ The default URL is `http://127.0.0.1:8090`. The portable app reuses another runn
 
 The browser associates saved drawings with the exact origin (scheme, hostname and port). Changing `8090` to `8091`, or `127.0.0.1` to `localhost`, opens a different origin with separate storage. If possible, reopen the previous origin, export the project JSON, and import it at the current address.
 
+### Desktop GitHub sign-in does not start
+
+The desktop app signs in only with GitHub device flow. If the GitHub panel says a client ID is required, register an OAuth App with Device Flow enabled and set `GITHUB_PIXEL_STUDIO_CLIENT_ID` or `oauth.json` as described in [installation](installation.md#desktop-app). The app never ships a client secret. After you start sign-in, enter the displayed code at `https://github.com/login/device`. If the code expires, start sign-in again.
+
+### Desktop push is refused
+
+Publishing requires a fresh contribution snapshot, a newly generated history, a repository owned by the signed-in account, the `main` branch, and an explicit confirmation of the target shown in the window. The app does not force-push. If the remote already contains unrelated commits, create a new empty repository instead of rewriting history.
+
 ### GitHub data is unavailable
 
 The editor works offline. Fetching real contribution data requires internet access and a GitHub credential. If GitHub CLI is installed, check the login and account:
@@ -106,6 +114,14 @@ Press `Ctrl+C` in the server's terminal or close that terminal window. Closing t
 ```
 
 浏览器的本地存储与当前站点的协议、主机名和端口绑定。将 `8090` 改为 `8091`，或将 `127.0.0.1` 改为 `localhost`，均会访问另一份独立的本地存储。如果可以访问原来的地址，请先导出项目 JSON，再在新地址导入。
+
+### 桌面版无法开始 GitHub 登录
+
+桌面版仅通过 GitHub 设备码流程登录。如果面板提示需要 client ID，请按[安装说明](installation.md#桌面版)注册已启用 Device Flow 的 OAuth App，并设置 `GITHUB_PIXEL_STUDIO_CLIENT_ID` 或 `oauth.json`。应用不会内置 client secret。开始登录后，请在 `https://github.com/login/device` 输入界面显示的代码。如果代码过期，请重新开始登录。
+
+### 桌面版拒绝推送
+
+发布需要未过期的贡献快照、刚刚生成的历史、当前登录账户拥有的仓库、`main` 分支，以及对窗口中所示目标的明确确认。应用不会强制推送。如果远程仓库已有无关提交，请新建空仓库，不要改写历史。
 
 ### 无法获取 GitHub 贡献数据
 
