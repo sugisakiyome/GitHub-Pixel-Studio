@@ -39,11 +39,44 @@ use tower_http::services::ServeDir;
 const CACHE_TTL: Duration = Duration::from_secs(60);
 const PLAN_MAX_AGE: Duration = Duration::from_secs(15 * 60);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Mode {
+    Local,
+    SelfHost,
+    Demo,
+}
+
+impl Mode {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => "local",
+            Self::SelfHost => "selfhost",
+            Self::Demo => "demo",
+        }
+    }
+
+    fn allows_public_bind(self) -> bool {
+        !matches!(self, Self::Local)
+    }
+
+    fn from_env() -> Option<Self> {
+        let value = env::var("PIXEL_STUDIO_MODE").ok()?;
+        match value.trim().to_ascii_lowercase().as_str() {
+            "local" => Some(Self::Local),
+            "selfhost" | "self-host" | "self_host" => Some(Self::SelfHost),
+            "demo" => Some(Self::Demo),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone)]
 struct AppState(Arc<Inner>);
 struct Inner {
     client: reqwest::Client,
     token: Option<String>,
+    mode: Mode,
     cache: Mutex<Option<Cached>>,
     requests: Semaphore,
     generation: Arc<Semaphore>,
@@ -151,7 +184,7 @@ impl CalendarRequest {
 }
 
 impl AppState {
-    fn new(token: Option<String>) -> Result<Self, reqwest::Error> {
+    fn new(token: Option<String>, mode: Mode) -> Result<Self, reqwest::Error> {
         let client = reqwest::Client::builder()
             .user_agent("GitHub-Pixel-Studio/0.1.0")
             .timeout(Duration::from_secs(20))
@@ -160,6 +193,7 @@ impl AppState {
         Ok(Self(Arc::new(Inner {
             client,
             token,
+            mode,
             cache: Mutex::new(None),
             requests: Semaphore::new(2),
             generation: Arc::new(Semaphore::new(1)),
@@ -173,6 +207,7 @@ struct Status {
     product: &'static str,
     version: &'static str,
     portable: bool,
+    mode: &'static str,
     git_version: Option<String>,
     configured: bool,
 }
@@ -183,6 +218,7 @@ impl AppState {
             product: "GitHub Pixel Studio",
             version: env!("CARGO_PKG_VERSION"),
             portable: cfg!(feature = "portable"),
+            mode: self.0.mode.as_str(),
             git_version: self.0.git_version.clone(),
             configured: self.0.token.is_some(),
         }
@@ -409,14 +445,63 @@ fn local_request(headers: &HeaderMap) -> bool {
     true
 }
 
-async fn local_only(request: Request, next: Next) -> Response {
-    if !local_request(request.headers()) {
-        return Failure::new(
-            StatusCode::FORBIDDEN,
-            "local_only",
-            "The local GitHub API is accessible only from its localhost origin.",
-        )
-        .into_response();
+fn public_request(headers: &HeaderMap) -> bool {
+    if headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|site| site == "cross-site")
+    {
+        return false;
+    }
+    let Some(host) = headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+    else {
+        return false;
+    };
+    let Ok(authority) = host.parse::<axum::http::uri::Authority>() else {
+        return false;
+    };
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        let Some(uri) = origin
+            .to_str()
+            .ok()
+            .and_then(|value| value.parse::<Uri>().ok())
+        else {
+            return false;
+        };
+        if !matches!(uri.scheme_str(), Some("http") | Some("https")) {
+            return false;
+        }
+        let Some(origin_authority) = uri.authority() else {
+            return false;
+        };
+        if !origin_authority
+            .host()
+            .eq_ignore_ascii_case(authority.host())
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn request_allowed(headers: &HeaderMap, mode: Mode) -> bool {
+    if mode.allows_public_bind() {
+        public_request(headers)
+    } else {
+        local_request(headers)
+    }
+}
+
+async fn api_guard(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    if !request_allowed(request.headers(), state.0.mode) {
+        let message = if state.0.mode.allows_public_bind() {
+            "The GitHub API is accessible only from the studio origin."
+        } else {
+            "The local GitHub API is accessible only from its localhost origin."
+        };
+        return Failure::new(StatusCode::FORBIDDEN, "local_only", message).into_response();
     }
     next.run(request).await
 }
@@ -428,56 +513,81 @@ struct Config {
     open: bool,
     check: bool,
     default_port: bool,
+    mode: Mode,
 }
 
 impl Config {
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Self>, String> {
-        let mut config = Self {
-            addr: "127.0.0.1:8090".parse().unwrap(),
-            dist: (!cfg!(feature = "portable")).then(|| "frontend/dist".into()),
-            use_gh: cfg!(feature = "portable"),
-            open: cfg!(feature = "portable"),
-            check: false,
-            default_port: true,
-        };
+        let mut mode_cli: Option<Mode> = None;
+        let mut use_gh: Option<bool> = None;
+        let mut open: Option<bool> = None;
+        let mut check = false;
+        let mut default_port = true;
+        let mut addr: Option<SocketAddr> = None;
+        let mut dist: Option<PathBuf> =
+            (!cfg!(feature = "portable")).then(|| PathBuf::from("frontend/dist"));
+
         while let Some(argument) = args.next() {
             match argument.as_str() {
                 "--help" | "-h" => {
                     println!(
-                        "GitHub Pixel Studio [--use-gh|--no-gh] [--open|--no-open] [--addr 127.0.0.1:8090] [--dist frontend/dist] [--check] [--version]"
+                        "GitHub Pixel Studio [--use-gh|--no-gh] [--open|--no-open] [--addr 127.0.0.1:8090] [--dist frontend/dist] [--self-host] [--demo] [--check] [--version]"
                     );
                     println!(
                         "Portable builds default to --open and --use-gh. --no-gh skips gh login lookup. GITHUB_TOKEN and GH_TOKEN are still honored."
                     );
+                    println!(
+                        "--self-host and --demo allow binding beyond loopback (default 0.0.0.0:8090). PIXEL_STUDIO_MODE=selfhost|demo selects the same modes."
+                    );
                     return Ok(None);
                 }
-                "--use-gh" => config.use_gh = true,
-                "--no-gh" => config.use_gh = false,
-                "--no-open" => config.open = false,
-                "--open" => config.open = true,
-                "--check" => config.check = true,
+                "--use-gh" => use_gh = Some(true),
+                "--no-gh" => use_gh = Some(false),
+                "--no-open" => open = Some(false),
+                "--open" => open = Some(true),
+                "--check" => check = true,
+                "--self-host" => mode_cli = Some(Mode::SelfHost),
+                "--demo" => mode_cli = Some(Mode::Demo),
                 "--version" | "-V" => {
                     println!("GitHub Pixel Studio {}", env!("CARGO_PKG_VERSION"));
                     return Ok(None);
                 }
                 "--addr" => {
-                    config.default_port = false;
-                    config.addr = args
-                        .next()
-                        .ok_or("missing address")?
-                        .parse()
-                        .map_err(|_| "invalid address")?
+                    default_port = false;
+                    addr = Some(
+                        args.next()
+                            .ok_or("missing address")?
+                            .parse()
+                            .map_err(|_| "invalid address")?,
+                    );
                 }
-                "--dist" => {
-                    config.dist = Some(args.next().ok_or("missing static directory")?.into())
-                }
+                "--dist" => dist = Some(args.next().ok_or("missing static directory")?.into()),
                 _ => return Err(format!("unknown option: {argument}")),
             }
         }
-        if !config.addr.ip().is_loopback() {
+
+        let mode = mode_cli.or_else(Mode::from_env).unwrap_or(Mode::Local);
+        let public = mode.allows_public_bind();
+        let addr = addr.unwrap_or_else(|| {
+            if public {
+                "0.0.0.0:8090".parse().unwrap()
+            } else {
+                "127.0.0.1:8090".parse().unwrap()
+            }
+        });
+        if !public && !addr.ip().is_loopback() {
             return Err("The local server must listen on a loopback address".into());
         }
-        Ok(Some(config))
+
+        Ok(Some(Self {
+            addr,
+            dist,
+            use_gh: use_gh.unwrap_or(!public && cfg!(feature = "portable")),
+            open: open.unwrap_or(!public && cfg!(feature = "portable")),
+            check,
+            default_port,
+            mode,
+        }))
     }
 
     fn token(&self) -> Option<String> {
@@ -523,7 +633,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     if config.check {
-        let state = AppState::new(config.token())?;
+        let state = AppState::new(config.token(), config.mode)?;
         println!("{}", serde_json::to_string_pretty(&state.status())?);
         return Ok(());
     }
@@ -555,7 +665,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
     let addr = listener.local_addr()?;
-    let state = AppState::new(config.token())?;
+    let state = AppState::new(config.token(), config.mode)?;
     if state.0.git_version.is_none() {
         eprintln!("Git 2.28+ is required for repository export. Editing remains available.");
     }
@@ -564,12 +674,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/github/status", get(status))
         .route("/api/github/calendar", get(calendar))
         .route("/api/git/generate", post(generate))
-        .route_layer(middleware::from_fn(local_only))
+        .route_layer(middleware::from_fn_with_state(state.clone(), api_guard))
         .with_state(state);
     let app = serve_editor(api, config.dist);
+    let access = if addr.ip().is_unspecified() {
+        format!(
+            "0.0.0.0:{} (try http://127.0.0.1:{})",
+            addr.port(),
+            addr.port()
+        )
+    } else {
+        addr.to_string()
+    };
     println!(
-        "GitHub Pixel Studio: http://{} (GitHub credential {})",
-        addr,
+        "GitHub Pixel Studio [{}]: http://{} (GitHub credential {})",
+        config.mode.as_str(),
+        access,
         if configured {
             "configured"
         } else {
@@ -614,6 +734,7 @@ mod tests {
     fn launch_defaults_and_overrides() {
         let defaults = Config::parse(std::iter::empty()).unwrap().unwrap();
         assert_eq!(defaults.addr.to_string(), "127.0.0.1:8090");
+        assert_eq!(defaults.mode, Mode::Local);
         assert_eq!(defaults.use_gh, cfg!(feature = "portable"));
         assert_eq!(defaults.open, cfg!(feature = "portable"));
         assert_eq!(defaults.dist.is_none(), cfg!(feature = "portable"));
@@ -635,6 +756,29 @@ mod tests {
         assert_eq!(config.addr.port(), 0);
         assert_eq!(config.dist, Some(PathBuf::from("assets")));
         assert!(!config.default_port && !config.open && !config.use_gh && config.check);
+        assert_eq!(config.mode, Mode::Local);
+    }
+
+    #[test]
+    fn self_host_and_demo_allow_public_bind() {
+        let self_host = Config::parse(["--self-host"].into_iter().map(String::from))
+            .unwrap()
+            .unwrap();
+        assert_eq!(self_host.mode, Mode::SelfHost);
+        assert_eq!(self_host.addr.to_string(), "0.0.0.0:8090");
+        assert!(!self_host.open && !self_host.use_gh);
+
+        let demo = Config::parse(
+            ["--demo", "--addr", "0.0.0.0:9080", "--use-gh"]
+                .into_iter()
+                .map(String::from),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(demo.mode, Mode::Demo);
+        assert_eq!(demo.addr.to_string(), "0.0.0.0:9080");
+        assert!(demo.use_gh);
+        assert!(!demo.open);
     }
 
     #[test]
@@ -649,18 +793,39 @@ mod tests {
         ] {
             assert!(Config::parse(args.into_iter().map(String::from)).is_err());
         }
+        assert!(
+            Config::parse(
+                ["--self-host", "--addr", "0.0.0.0:8090"]
+                    .into_iter()
+                    .map(String::from)
+            )
+            .unwrap()
+            .is_some()
+        );
     }
 
     #[test]
     fn status_reports_capabilities_without_credentials() {
-        let mut state = AppState::new(Some("never-expose-this-token".into())).unwrap();
+        let mut state = AppState::new(Some("never-expose-this-token".into()), Mode::Local).unwrap();
         Arc::get_mut(&mut state.0).unwrap().git_version = None;
         let value = serde_json::to_value(state.status()).unwrap();
         assert_eq!(value["product"], "GitHub Pixel Studio");
         assert_eq!(value["portable"], cfg!(feature = "portable"));
+        assert_eq!(value["mode"], "local");
         assert_eq!(value["configured"], true);
         assert!(value["git_version"].is_null());
         assert!(!value.to_string().contains("never-expose-this-token"));
+    }
+
+    #[test]
+    fn public_request_allows_same_host_https_origin() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::HOST, "studio.example".parse().unwrap());
+        headers.insert(header::ORIGIN, "https://studio.example".parse().unwrap());
+        assert!(request_allowed(&headers, Mode::Demo));
+        headers.insert(header::ORIGIN, "https://evil.example".parse().unwrap());
+        assert!(!request_allowed(&headers, Mode::Demo));
+        assert!(!request_allowed(&headers, Mode::Local));
     }
 
     fn generation_fixture() -> (Cached, GenerateRequest) {
@@ -735,7 +900,7 @@ mod tests {
         );
         let (cached, _) = generation_fixture();
         let snapshot = cached.snapshot.clone();
-        let state = AppState::new(Some("test-only".into())).unwrap();
+        let state = AppState::new(Some("test-only".into()), Mode::Local).unwrap();
         *state.0.cache.lock().await = Some(cached);
         let app = Router::new()
             .route("/api/github/status", get(status))
@@ -748,7 +913,7 @@ mod tests {
                 }),
             )
             .route("/api/git/generate", post(generate))
-            .route_layer(middleware::from_fn(local_only))
+            .route_layer(middleware::from_fn_with_state(state.clone(), api_guard))
             .with_state(state);
         let app = serve_editor(app, (!cfg!(feature = "portable")).then_some(dist));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -826,7 +991,7 @@ mod tests {
     #[tokio::test]
     async fn generation_requires_confirmation_credentials_and_available_worker() {
         let (cached, mut request) = generation_fixture();
-        let state = AppState::new(None).unwrap();
+        let state = AppState::new(None, Mode::Local).unwrap();
         request.confirmed = false;
         assert_eq!(
             generate(State(state.clone()), Ok(Json(request)))
@@ -845,7 +1010,7 @@ mod tests {
                 .code,
             "not_configured"
         );
-        let state = AppState::new(Some("test-credential".into())).unwrap();
+        let state = AppState::new(Some("test-credential".into()), Mode::Local).unwrap();
         let (_, mut request) = generation_fixture();
         request.plan = build_plan(
             &Calendar::new(request.plan.range).unwrap(),
@@ -869,7 +1034,7 @@ mod tests {
     #[tokio::test]
     async fn generation_returns_verified_bundle_as_attachment() {
         let (cached, request) = generation_fixture();
-        let state = AppState::new(Some("test-credential".into())).unwrap();
+        let state = AppState::new(Some("test-credential".into()), Mode::Local).unwrap();
         *state.0.cache.lock().await = Some(cached);
         let response = generate(State(state), Ok(Json(request))).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -935,7 +1100,7 @@ mod tests {
 
     #[tokio::test]
     async fn unconfigured_api_returns_actionable_error() {
-        let state = AppState::new(None).unwrap();
+        let state = AppState::new(None, Mode::Local).unwrap();
         let request = CalendarRequest {
             start: "2024-01-01".parse().unwrap(),
             end: "2024-12-31".parse().unwrap(),

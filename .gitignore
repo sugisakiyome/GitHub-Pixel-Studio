@@ -1,2 +1,6 @@
 /target/
 /frontend/dist/
+
+.env
+.env.*
+!.env.example

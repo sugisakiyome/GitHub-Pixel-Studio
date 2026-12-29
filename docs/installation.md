@@ -1,4 +1,4 @@
-# Installation and startup / 安装与启动
+﻿# Installation and startup / 安装与启动
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -23,6 +23,23 @@ gh auth login
 
 If you use a token instead, the app accepts `GITHUB_TOKEN` or `GH_TOKEN` from its environment. Credentials are handled by the local backend.
 
+### Docker demo and self-host
+
+With [Docker](https://docs.docker.com/get-docker/) installed:
+
+```sh
+docker compose --profile demo up --build
+```
+
+Open http://127.0.0.1:8090 for the no-login browser demo. For self-host (calendar sync and Git bundle export when `GITHUB_TOKEN` is set):
+
+```sh
+cp .env.example .env
+docker compose --profile selfhost up --build
+```
+
+Then open http://127.0.0.1:8091. Full options, volumes and mode differences: [Docker, self-host, and browser demo](docker.md).
+
 ### Local address and startup options
 
 The default address is `http://127.0.0.1:8090`. If another instance of GitHub Pixel Studio is already running there, the app reuses it. If a different program occupies the port, the app chooses an available port. Use the URL printed in the terminal.
@@ -43,6 +60,8 @@ Open PowerShell in the extracted folder to use startup options:
 | `--version` | Display the application version and exit. |
 | `--check` | Display local dependency and configuration diagnostics and exit. |
 | `--dist <path>` | Serve a separate built frontend directory for development or testing. The portable app normally uses its embedded editor. |
+| `--self-host` | Allow non-loopback binds (default `0.0.0.0:8090`) for Docker or LAN hosting. Prefer `GITHUB_TOKEN` over `gh`. |
+| `--demo` | Same bind rules as self-host; intended for a no-login browser demo. |
 
 Close the server terminal or press `Ctrl+C` in it to stop the running instance. If a launch reused another instance, stop that instance in its original terminal.
 
@@ -94,6 +113,23 @@ gh auth login
 
 也可以通过环境变量 `GITHUB_TOKEN` 或 `GH_TOKEN` 提供凭证，凭证由本地后端处理。
 
+### Docker 体验版与自托管
+
+已安装 [Docker](https://docs.docker.com/get-docker/) 时：
+
+```sh
+docker compose --profile demo up --build
+```
+
+打开 http://127.0.0.1:8090 使用无需登录的浏览器体验版。自托管（配置 `GITHUB_TOKEN` 后可同步贡献日历并导出 Git Bundle）：
+
+```sh
+cp .env.example .env
+docker compose --profile selfhost up --build
+```
+
+然后打开 http://127.0.0.1:8091。完整说明见 [Docker、自托管与在线体验](docker.md)。
+
 ### 本地地址与启动参数
 
 默认地址为 `http://127.0.0.1:8090`。如果该端口已经运行了 GitHub Pixel Studio，程序将复用已有实例。如果端口被其他程序占用，则自动选择空闲端口。实际访问地址会显示在终端中。
@@ -114,6 +150,8 @@ gh auth login
 | `--version` | 显示程序版本并退出。 |
 | `--check` | 显示本地依赖与配置诊断信息并退出。 |
 | `--dist <path>` | 使用自定义前端构建目录，适用于开发和测试。便携版通常使用内置前端。 |
+| `--self-host` | 允许非回环绑定（默认 `0.0.0.0:8090`），用于 Docker 或局域网自托管。优先使用 `GITHUB_TOKEN`。 |
+| `--demo` | 与自托管相同的绑定规则，用于无需登录的浏览器体验版。 |
 
 关闭服务终端或在其中按 `Ctrl+C` 即可停止服务。如果启动时复用了已有实例，请在已有实例的终端中停止它。
 

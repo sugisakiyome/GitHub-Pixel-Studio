@@ -66,6 +66,8 @@ Try the [layered sample project](examples/pixel-hearts.json). Download the raw J
 
 **Windows x64 portable build** · Extract the portable ZIP, double-click `GitHub-Pixel-Studio.exe` and keep the server window open. The editor opens in your browser. You can draw offline. Exporting a Git bundle requires Git 2.28 or newer. [Installation and startup options](docs/installation.md) · [Troubleshooting](docs/troubleshooting.md)
 
+**Docker demo / self-host** · With Docker installed, run `docker compose --profile demo up --build` and open http://127.0.0.1:8090 for a no-login browser demo (draw and export in the browser). For self-host with optional GitHub calendar sync and Git bundle export, copy `.env.example` to `.env`, set `GITHUB_TOKEN`, then `docker compose --profile selfhost up --build` and open http://127.0.0.1:8091. Details: [Docker, self-host, and browser demo](docs/docker.md).
+
 ### Build from source
 
 Install stable Rust with [rustup](https://rustup.rs/) and Git. Run these commands from a terminal.
