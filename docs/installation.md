@@ -109,11 +109,13 @@ On Linux the binary is `target/release/github-pixel-studio-desktop`. On Windows 
 
 #### GitHub OAuth App
 
-Desktop sign-in uses GitHub's device flow, so the desktop binary does not contain a client secret. The repository owner must register an OAuth App:
+The desktop app includes the public client ID for **Pixel Studio for GitHub**. Select **Sign in with GitHub**, check the application name and permissions, then enter only the code shown in your own editor at [GitHub Device Login](https://github.com/login/device). If your access token expires, sign out and sign in again. No client secret is required.
+
+**Optional for maintainers** — To use your own OAuth App, follow these steps. The environment variable overrides the per-user file, then the file beside the executable, then the built-in ID.
 
 1. Open [GitHub Developer settings → OAuth Apps](https://github.com/settings/developers) and create a new OAuth App.
 2. Set the homepage URL to `https://github.com/sugisakiyome/GitHub-Pixel-Studio` or another URL you control.
-3. Set the authorization callback URL to `https://github.com/login/device`. Device flow does not redirect to this URL, but GitHub still requires a callback value.
+3. Set the authorization callback URL to `http://127.0.0.1:8090/oauth/callback`. Device flow does not redirect to this URL, but GitHub still requires a callback value.
 4. Enable **Device Flow** on the OAuth App.
 5. Copy the **Client ID**. Do not put the client secret in the app, environment files or the repository.
 
@@ -243,11 +245,13 @@ Linux 生成的程序位于 `target/release/github-pixel-studio-desktop`，Windo
 
 #### GitHub OAuth App
 
-桌面版使用 GitHub 设备码流程登录，因此桌面程序不包含 client secret。仓库所有者需要注册一个 OAuth App：
+桌面版已内置 **Pixel Studio for GitHub** 的公开 Client ID。点击「使用 GitHub 登录」，在 [GitHub 设备登录页](https://github.com/login/device) 只输入自己编辑器中显示的设备码，核对应用名称和授权范围后再批准。访问令牌过期时，退出后重新登录。无需 Client Secret。
+
+**维护者可选配置** — 如需使用自己的 OAuth App，请按下列步骤配置。读取顺序依次为环境变量、用户配置、程序旁的配置和内置 ID。
 
 1. 打开 [GitHub Developer settings → OAuth Apps](https://github.com/settings/developers) 并创建新的 OAuth App。
 2. 主页 URL 可填写 `https://github.com/sugisakiyome/GitHub-Pixel-Studio` 或你控制的其他地址。
-3. 授权回调 URL 填写 `https://github.com/login/device`。设备码流程不会跳转到该地址，但 GitHub 仍要求填写回调值。
+3. 授权回调 URL 填写 `http://127.0.0.1:8090/oauth/callback`。设备码流程不会跳转到该地址，但 GitHub 仍要求填写回调值。
 4. 为该 OAuth App 启用 **Device Flow**。
 5. 复制 **Client ID**。不要把 client secret 写入应用、环境文件或仓库。
 

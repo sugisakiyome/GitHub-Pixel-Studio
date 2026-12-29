@@ -10,6 +10,8 @@ use pixel_studio_backend::{
 use std::{fs, net::SocketAddr, path::PathBuf, sync::Arc};
 use tauri::Manager;
 
+mod oauth;
+
 fn preferred_port(config_dir: &std::path::Path) -> u16 {
     fs::read_to_string(config_dir.join("desktop.json"))
         .ok()
@@ -36,7 +38,7 @@ fn main() {
     let config_dir = config_dir();
     let _ = fs::create_dir_all(&config_dir);
     let store = Arc::new(OsTokenStore::new(&config_dir));
-    let client_id = load_client_id(&config_dir);
+    let client_id = Some(oauth::client_id(load_client_id(&config_dir)));
     let state = AppState::desktop(store, client_id).expect("HTTP client");
     let preferred = preferred_port(&config_dir);
     let (listener, addr) = runtime.block_on(async {
