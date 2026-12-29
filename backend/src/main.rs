@@ -1,17 +1,25 @@
-//! Local, read-only GitHub integration server for the WASM editor.
+//! Local GitHub integration and verified Git bundle export for the WASM editor.
 
 mod github_api;
 
 use axum::{
     Json, Router,
-    extract::{Query, Request, State, rejection::QueryRejection},
+    extract::{
+        Query, Request, State,
+        rejection::{JsonRejection, QueryRejection},
+    },
     http::{HeaderMap, StatusCode, Uri, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
-use chrono::{Datelike, NaiveDate, Utc};
-use contribution_core::github::{ApiError, ContributionSnapshot};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use contribution_core::{
+    Calendar,
+    github::{ApiError, ContributionSnapshot},
+    planner::{CommitPlan, build_plan},
+};
+use git_generator::{Author, generate_bundle, validate_plan};
 use github_api::FetchError;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -26,6 +34,7 @@ use tokio::sync::{Mutex, Semaphore};
 use tower_http::services::ServeDir;
 
 const CACHE_TTL: Duration = Duration::from_secs(60);
+const PLAN_MAX_AGE: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone)]
 struct AppState(Arc<Inner>);
@@ -34,6 +43,7 @@ struct Inner {
     token: Option<String>,
     cache: Mutex<Option<Cached>>,
     requests: Semaphore,
+    generation: Arc<Semaphore>,
 }
 
 struct Cached {
@@ -148,6 +158,7 @@ impl AppState {
             token,
             cache: Mutex::new(None),
             requests: Semaphore::new(2),
+            generation: Arc::new(Semaphore::new(1)),
         })))
     }
 }
@@ -216,6 +227,125 @@ async fn calendar(
         snapshot: snapshot.clone(),
     });
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(snapshot)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GenerateRequest {
+    plan: CommitPlan,
+    author: Author,
+    confirmed: bool,
+}
+
+fn stale_plan() -> Failure {
+    Failure::new(
+        StatusCode::CONFLICT,
+        "stale_plan",
+        "The plan or its contribution snapshot is outdated. Refresh GitHub data and review a new plan.",
+    )
+}
+
+/// Rebuild all plan rows and totals from the server's latest authenticated snapshot.
+fn verified_plan(
+    cached: Option<&Cached>,
+    submitted: &CommitPlan,
+    now: DateTime<Utc>,
+) -> Result<CommitPlan, Failure> {
+    let cached = cached.ok_or_else(stale_plan)?;
+    if cached.inserted.elapsed() >= PLAN_MAX_AGE
+        || cached.through != cached.end.min(now.date_naive())
+        || cached.snapshot.data().fetched_at != submitted.snapshot_fetched_at
+    {
+        return Err(stale_plan());
+    }
+    let calendar = Calendar::new(submitted.range).map_err(|_| stale_plan())?;
+    let expected = build_plan(
+        &calendar,
+        &submitted.target,
+        &cached.snapshot,
+        submitted.settings,
+    )
+    .map_err(|_| stale_plan())?;
+    if &expected != submitted {
+        return Err(stale_plan());
+    }
+    if !expected.summary.within_generation_limits {
+        return Err(Failure::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_plan",
+            "The plan does not meet the generation limits. Review the plan before generating.",
+        ));
+    }
+    Ok(expected)
+}
+
+async fn generate(
+    State(state): State<AppState>,
+    body: Result<Json<GenerateRequest>, JsonRejection>,
+) -> Result<Response, Failure> {
+    let Json(request) = body.map_err(|_| {
+        Failure::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "Expected a JSON contribution plan, author details and explicit confirmation.",
+        )
+    })?;
+    if !request.confirmed {
+        return Err(Failure::new(
+            StatusCode::BAD_REQUEST,
+            "confirmation_required",
+            "Confirm the exact commit plan before generating a repository.",
+        ));
+    }
+    if state.0.token.is_none() {
+        return Err(Failure::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not_configured",
+            "Start the local backend with --use-gh or set GITHUB_TOKEN before launching it.",
+        ));
+    }
+    let now = Utc::now();
+    let plan = {
+        let cache = state.0.cache.lock().await;
+        verified_plan(cache.as_ref(), &request.plan, now)?
+    };
+    validate_plan(&plan, &request.author, now).map_err(|error| {
+        Failure::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_author",
+            &error.to_string(),
+        )
+    })?;
+    let permit = Arc::clone(&state.0.generation)
+        .try_acquire_owned()
+        .map_err(|_| {
+            Failure::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "generation_busy",
+                "A Git repository is already being generated. Retry shortly.",
+            )
+        })?;
+    // Hold the permit throughout the blocking work, even if the HTTP client disconnects.
+    let bytes = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        generate_bundle(&plan, &request.author, now, &env::temp_dir())
+    }).await.map_err(|_| Failure::new(StatusCode::INTERNAL_SERVER_ERROR, "generation_failed", "Git repository generation failed."))?
+        .map_err(|error| {
+            eprintln!("Git bundle generation failed: {error}");
+            Failure::new(StatusCode::INTERNAL_SERVER_ERROR, "generation_failed", "Git repository generation or verification failed. Check that Git is installed and review the backend log.")
+        })?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/octet-stream"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"pixel-studio-artwork.bundle\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 fn local_request(headers: &HeaderMap) -> bool {
@@ -306,7 +436,7 @@ impl Config {
             }
         }
         if !config.addr.ip().is_loopback() {
-            return Err("Phase 3 server must listen on a loopback address".into());
+            return Err("The local server must listen on a loopback address".into());
         }
         Ok(Some(config))
     }
@@ -354,6 +484,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api = Router::new()
         .route("/api/github/status", get(status))
         .route("/api/github/calendar", get(calendar))
+        .route("/api/git/generate", post(generate))
         .route_layer(middleware::from_fn(local_only))
         .with_state(state);
     let app = api.fallback_service(ServeDir::new(config.dist));
@@ -378,6 +509,190 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use contribution_core::{
+        Range,
+        github::{ContributionDay, Profile, SnapshotData},
+        planner::PlanSettings,
+    };
+    use pixel_core::{Level, PixelArt};
+
+    fn generation_fixture() -> (Cached, GenerateRequest) {
+        let calendar = Calendar::new(Range::Year(2024)).unwrap();
+        let start = calendar.start().unwrap();
+        let end = calendar.end().unwrap();
+        let days = (0..=365)
+            .map(|offset| {
+                let date = start + chrono::Days::new(offset);
+                ContributionDay {
+                    date,
+                    weekday: date.weekday().num_days_from_sunday() as u8,
+                    count: 0,
+                    level: Level::Empty,
+                    color: "#000000".into(),
+                }
+            })
+            .collect();
+        let snapshot = ContributionSnapshot::try_from(SnapshotData {
+            profile: Profile {
+                id: "test-id".into(),
+                login: "example".into(),
+                name: None,
+                url: "https://github.com/example".into(),
+                avatar_url: "https://avatars.githubusercontent.com/u/1".into(),
+            },
+            start,
+            end,
+            queried_through: end,
+            fetched_at: Utc::now(),
+            reported_total: 0,
+            rate_limit: None,
+            days,
+        })
+        .unwrap();
+        let mut artwork = PixelArt::new(calendar.width(), calendar.height()).unwrap();
+        artwork.set(calendar.point_at(start).unwrap(), Level::Medium);
+        let plan = build_plan(&calendar, &artwork, &snapshot, PlanSettings::default()).unwrap();
+        let request = GenerateRequest {
+            plan,
+            author: Author {
+                name: "Pixel Artist".into(),
+                email: "artist@example.com".into(),
+                message: "Pixel artwork".into(),
+                offset_minutes: 0,
+                hour: 12,
+            },
+            confirmed: true,
+        };
+        (
+            Cached {
+                start,
+                end,
+                through: end,
+                inserted: Instant::now(),
+                snapshot,
+            },
+            request,
+        )
+    }
+
+    #[test]
+    fn verifies_complete_plan_against_server_snapshot() {
+        let (cached, mut request) = generation_fixture();
+        let now = Utc::now();
+        assert_eq!(
+            verified_plan(Some(&cached), &request.plan, now).unwrap(),
+            request.plan
+        );
+        assert_eq!(
+            verified_plan(None, &request.plan, now).unwrap_err().status,
+            StatusCode::CONFLICT
+        );
+        request.plan.days[0].add += 1;
+        assert_eq!(
+            verified_plan(Some(&cached), &request.plan, now)
+                .unwrap_err()
+                .body
+                .code,
+            "stale_plan"
+        );
+        request.plan.days[0].add -= 1;
+        request.plan.profile.id = "different-viewer".into();
+        assert!(verified_plan(Some(&cached), &request.plan, now).is_err());
+    }
+
+    #[test]
+    fn rejects_stale_snapshot_and_over_budget_plan() {
+        let (mut cached, mut request) = generation_fixture();
+        cached.inserted = Instant::now() - PLAN_MAX_AGE;
+        assert_eq!(
+            verified_plan(Some(&cached), &request.plan, Utc::now())
+                .unwrap_err()
+                .status,
+            StatusCode::CONFLICT
+        );
+        cached.inserted = Instant::now();
+        request.plan.settings.total_limit = 1;
+        let calendar = Calendar::new(request.plan.range).unwrap();
+        request.plan = build_plan(
+            &calendar,
+            &request.plan.target,
+            &cached.snapshot,
+            request.plan.settings,
+        )
+        .unwrap();
+        assert_eq!(
+            verified_plan(Some(&cached), &request.plan, Utc::now())
+                .unwrap_err()
+                .body
+                .code,
+            "invalid_plan"
+        );
+    }
+
+    #[tokio::test]
+    async fn generation_requires_confirmation_credentials_and_available_worker() {
+        let (cached, mut request) = generation_fixture();
+        let state = AppState::new(None).unwrap();
+        request.confirmed = false;
+        assert_eq!(
+            generate(State(state.clone()), Ok(Json(request)))
+                .await
+                .unwrap_err()
+                .body
+                .code,
+            "confirmation_required"
+        );
+        let (_, request) = generation_fixture();
+        assert_eq!(
+            generate(State(state), Ok(Json(request)))
+                .await
+                .unwrap_err()
+                .body
+                .code,
+            "not_configured"
+        );
+        let state = AppState::new(Some("test-credential".into())).unwrap();
+        let (_, mut request) = generation_fixture();
+        request.plan = build_plan(
+            &Calendar::new(request.plan.range).unwrap(),
+            &request.plan.target,
+            &cached.snapshot,
+            request.plan.settings,
+        )
+        .unwrap();
+        *state.0.cache.lock().await = Some(cached);
+        let _permit = state.0.generation.acquire().await.unwrap();
+        assert_eq!(
+            generate(State(state.clone()), Ok(Json(request)))
+                .await
+                .unwrap_err()
+                .body
+                .code,
+            "generation_busy"
+        );
+    }
+
+    #[tokio::test]
+    async fn generation_returns_verified_bundle_as_attachment() {
+        let (cached, request) = generation_fixture();
+        let state = AppState::new(Some("test-credential".into())).unwrap();
+        *state.0.cache.lock().await = Some(cached);
+        let response = generate(State(state), Ok(Json(request))).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "application/octet-stream"
+        );
+        assert_eq!(
+            response.headers()[header::CONTENT_DISPOSITION],
+            "attachment; filename=\"pixel-studio-artwork.bundle\""
+        );
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        assert!(body.starts_with(b"# v2 git bundle") || body.starts_with(b"# v3 git bundle"));
+    }
 
     #[test]
     fn clamps_future_end_and_rejects_invalid_ranges() {

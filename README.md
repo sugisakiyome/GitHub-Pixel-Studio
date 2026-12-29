@@ -19,7 +19,7 @@ The editor supports:
 - Original 5×7 bitmap text with uppercase, lowercase, numerals and common symbols, spacing and full-week alignment.
 - Eleven original templates covering symbols, flowers, faces, animals, characters and geometric patterns, including repeatable motifs.
 
-Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub integration uses a loopback-only Axum service with a server-side credential; repository generation follows in Phase 4.
+Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub integration uses a loopback-only Axum service with a server-side credential. The service can also generate a verified, standalone Git repository bundle from an approved commit plan.
 
 ## Run locally
 
@@ -75,4 +75,20 @@ cd ..
 cargo run -p pixel-studio-backend -- --use-gh
 ```
 
-Open http://127.0.0.1:8090 and select GitHub, then Fetch contributions. Alternatively configure GITHUB_TOKEN before starting the backend. Credentials stay server-side; generated plans contain no token. Observed, fixed and relative models are estimates. The planner reports budget violations, missing observations and future dates without generating Git history.
+Open http://127.0.0.1:8090 and select GitHub, then Fetch contributions. Alternatively configure GITHUB_TOKEN before starting the backend. Credentials stay server-side; generated plans contain no token. Observed, fixed and relative models are estimates. The planner reports budget violations, missing observations and future dates before Git history generation.
+
+## Publish your artwork
+
+Install Git and start the backend using the instructions above. Select a dated canvas, fetch your contributions, choose a count model, and review the estimated result and daily commit plan. In the repository export section, enter your Git author name and an email associated with your GitHub account (including your account's exact GitHub-provided noreply address, if preferred). Choose your local commit hour, UTC offset, and message. Confirm the details and download the verified bundle. The backend rebuilds the plan using its authenticated snapshot and refuses stale, modified, empty or over-budget plans.
+
+Create a new, empty GitHub repository under your account. Inspect the downloaded history locally and manually push it to the new repository's default branch:
+
+```sh
+git clone pixel-studio-artwork.bundle pixel-artwork
+cd pixel-artwork
+git log --stat
+git remote set-url origin https://github.com/YOU/NEW-REPO.git
+git push -u origin main
+```
+
+The clone contains the planned linear `main` history. GitHub may take time to recognize contributions. The count model estimates the displayed colors, and existing contributions cannot be reduced through additional commits. Account email association, repository eligibility, the default branch and profile contribution settings also affect the native graph. See [GitHub's profile contribution rules](https://docs.github.com/en/account-and-profile/concepts/contributions-on-your-profile). The application never automatically pushes repository history.

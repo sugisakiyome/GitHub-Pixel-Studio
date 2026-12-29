@@ -321,7 +321,20 @@ body:has(.generator-dialog[open]) { overflow: hidden; }
 .plan-status { color:#a8bcae; }
 .plan-status.warning { color:#e7b392; }
 .plan-table-empty { padding:14px 12px; font-size:12px; color:var(--muted); }
+.repository-export { border:1px solid #37434f; border-radius:7px; background:#171f28; padding:14px; display:grid; gap:12px; }
+.repository-export h3 { margin:0; font-size:14px; }
+.repository-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.repository-message { grid-column:1 / -1; }
+.repository-review { padding:11px; border:1px solid #405b4a; border-radius:6px; background:#203229; display:grid; gap:10px; font-size:12px; }
+.repository-review label { align-items:flex-start; line-height:1.4; }
+.repository-export > button { justify-self:start; }
+.repository-export-status { color:#b9d9b9; font-size:12px; margin:0; overflow-wrap:anywhere; }
+.repository-export-status:empty { display:none; }
+.repository-export details { color:#c0cedc; font-size:12px; }
+.repository-export summary { cursor:pointer; }
+.repository-export pre { overflow:auto; max-width:100%; padding:10px; border:1px solid #37434f; border-radius:5px; background:#0d1117; font-size:11px; }
 @media(max-width:760px) {
+    .repository-fields { grid-template-columns:minmax(0,1fr); }
     .integration-layout { display:flex; flex-direction:column; overflow:auto; }
     .integration-controls { overflow:visible; border-right:none; border-bottom:1px solid var(--line); }
     .integration-results { overflow:visible; flex:0 0 auto; padding:12px 10px; }

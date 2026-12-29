@@ -101,7 +101,7 @@ Phase 3：Axum 提供只读 GitHub 接口，使用 GraphQL variables 按登录�
 
 计划器：目标设计、API 基线、预测三者分开。LevelModel 初版提供固定可配置 count 目标和基于 observed count/level 的相对阈值拟合，GitGreen 等分模型仅可选参考。每个日期 add=max(0,target_count-baseline)，再用整幅预测计数重新估算相对等级（迭代按预算停止）；目标为 0 且基线>0、不可生成日期、阈值无法拟合、预算不足等均逐日标记，显示预计匹配率、总量及用户可解释的差值。禁止对已有仓库历史做减法式重写。默认总量上限建议 5,000、每日上限 100，部署硬上限建议 20,000；超限则拒绝生成，可调整设计/降低模型强度后重新计划，不静默截断。使用 u64 checked sum。确认对象绑定计划 ID/hash、基线时间、完整作者信息、时区、消息、预算及设计，任何修改使确认失效；空计划不给生成入口。待验证后根据实际数据调整阈值和默认预算。
 
-Phase 4：用户查看完整 Commit Plan 并确认后，后端重新做结构和身份/时间/预算校验；如果基线刷新有变化，要求重建和重新确认计划。仅分配随机临时目录，git init -b main，固定安全路径及参数，无 shell 拼接，验证 author name/email 禁止控制字符、`<>` 等，消息按 UTF-8 字节长度写入，流式 git fast-import，不允许 --force 或对已有仓库执行 ref 删除，设置超时/并发限额。每个计划提交写入有意义的画布标识、日期、序号，按显式 offset 的安全日间窗口安排作者和提交者时间；不为元数据额外增加未规划提交。导出 git bundle + plan.json、README/预览；用户可 git clone artifact.bundle 并手动 push 到新独立仓库。生成后核验 git fsck、线性 main、rev-list --count、git log 作者邮箱/精确时间/日期分布/消息、bundle verify 和离线 clone；原子发布、失败清理临时目录、可取消、重复请求用计划 ID 去重。在 Windows/Linux 验证 Git 行为。作者身份应由用户确认；noreply 必须来自或核对账户配置，不能假定拼接总是适用。应用没有 push 权限和自动推送流程。
+Phase 4：编辑器将确认绑定至完整计划和作者参数。POST /api/git/generate 接收确认后的请求，后端依据最近一次认证快照重建计划并逐字段比对，快照超过 15 分钟或跨过查询日期边界时要求刷新。服务端通过信号量限制同时仅有一个生成任务。git-generator 在随机临时目录中执行 git init，隔离继承的 Git 配置，以 UTF-8 字节长度流式导入提交，每个日期从所选本地整点开始逐秒递增，单条 Git 命令限时 120 秒。生成后执行 fsck、逐条核对提交数和作者、提交者、偏移时间及消息，验证含 main 和 HEAD 的 Bundle，随后清理临时目录。计划 JSON 可单独下载。用户离线克隆并自行推送到新仓库。作者邮箱归属由用户核对。
 
 Phase 5：响应式及移动端交互、性能 profiling、可访问性、错误恢复、跨平台 CI、完整 README、部署文档、开源许可证（建议 MIT，待确认）、安全与隐私说明、版本发布。CI 增加 fmt/clippy/native tests/wasm build/browser tests/Git generator integration；外部 API 的定期只读实验可选且避免默认需要凭据。
 
@@ -116,8 +116,8 @@ Phase 5：响应式及移动端交互、性能 profiling、可访问性、错误
 | WASM 编译与浏览器性能 | Phase 1 安装目标/Trunk 并测构建，测试移动端 SVG 指针捕获；Phase 2 测图片内存和交互延迟，必要时 worker。 |
 | 超量提交、资源占用、请求伪造 | 总量/单日/并发限制、明确确认、隔离原生生成、阶段 4 验证取消和磁盘/进程失败。 |
 
-真实 GitHub 的实验尚未执行，这是当前证据边界。需通过可用的授权读取凭据完成 Phase 3 只读观测；写入试验需用户事先单独授权并在独立仓库进行。官方规则与 Git 本地实验不能替代服务端颜色模型验证。架构不依赖这些未知阈值，因而不会阻碍 Phase 1。
+Phase 3 已通过授权凭据完成真实 GitHub 只读观测，验证了完整闰年、当前年度及短日期范围的边界、星期、贡献总数和可拟合颜色等级。写入试验需用户事先单独授权并在独立仓库进行。官方规则与 Git 本地实验不能替代服务端颜色模型验证。
 
 ## 8. 确认门槛
 
-CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略已经确认。Phase 0 完成调研和架构设计。Phase 1 实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。Phase 2 增加独立 image-processing crate 和 pixel-core 的位图文字/图案模块，三个生成器通过统一 PixelArt 类型及单次历史事务插入新顶层。图片预览与处理在 WASM 内完成，项目文件沿用版本 1，保存生成后的贡献等级和图层。实际验证结果记录于 progress.md。Phase 3 将接入真实贡献数据和 Commit Plan。
+CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略已经确认。Phase 0 完成调研和架构设计。Phase 1 实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。Phase 2 增加独立 image-processing crate 和 pixel-core 的位图文字/图案模块，三个生成器通过统一 PixelArt 类型及单次历史事务插入新顶层。图片预览与处理在 WASM 内完成，项目文件沿用版本 1，保存生成后的贡献等级和图层。Phase 3 已实现真实贡献数据与 Commit Plan，并通过真实只读 API 实验。Phase 4 已实现独立 Git 历史生成和仓库导出。实际验证结果记录于 progress.md。

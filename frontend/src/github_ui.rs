@@ -13,6 +13,8 @@ use contribution_core::{
 use gloo_net::http::Request;
 use leptos::{html, prelude::*};
 use pixel_core::{Level, PixelArt, Point};
+use serde::Serialize;
+use wasm_bindgen::{JsCast, JsValue};
 
 #[derive(Clone, Copy)]
 pub struct Integration {
@@ -498,6 +500,134 @@ fn PlanTable(state: Integration, plan: Memo<Result<Option<CommitPlan>, String>>)
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct GitAuthor {
+    name: String,
+    email: String,
+    message: String,
+    offset_minutes: i32,
+    hour: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+struct GenerationRequest {
+    plan: CommitPlan,
+    author: GitAuthor,
+    confirmed: bool,
+}
+
+fn download_bundle(bytes: &[u8]) -> Result<(), JsValue> {
+    let parts = js_sys::Array::new();
+    parts.push(&js_sys::Uint8Array::from(bytes));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("application/octet-stream");
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob)?;
+    let result = (|| -> Result<(), JsValue> {
+        let document = web_sys::window()
+            .and_then(|w| w.document())
+            .ok_or(JsValue::NULL)?;
+        let anchor: web_sys::HtmlAnchorElement = document.create_element("a")?.dyn_into()?;
+        anchor.set_href(&url);
+        anchor.set_download("pixel-studio-artwork.bundle");
+        anchor.click();
+        Ok(())
+    })();
+    let _ = web_sys::Url::revoke_object_url(&url);
+    result
+}
+
+#[component]
+fn RepositoryExport(
+    plan: Memo<Result<Option<CommitPlan>, String>>,
+    open: RwSignal<bool>,
+) -> impl IntoView {
+    let name = RwSignal::new(String::new());
+    let email = RwSignal::new(String::new());
+    let message = RwSignal::new("GitHub Pixel Studio artwork".to_owned());
+    let offset = RwSignal::new("0".to_owned());
+    let hour = RwSignal::new("12".to_owned());
+    let approved = RwSignal::new(None::<GenerationRequest>);
+    let busy = RwSignal::new(false);
+    let status = RwSignal::new(String::new());
+    let request = Memo::new(move |_| {
+        let plan = plan.get().ok().flatten()?;
+        if !plan.summary.within_generation_limits || plan.summary.requested_commits == 0 {
+            return None;
+        }
+        let author = GitAuthor {
+            name: name.get(),
+            email: email.get(),
+            message: message.get(),
+            offset_minutes: offset.get().parse().ok()?,
+            hour: hour.get().parse().ok()?,
+        };
+        if author.name.trim().is_empty()
+            || !author.email.contains('@')
+            || author.message.trim().is_empty()
+            || !(-720..=840).contains(&author.offset_minutes)
+            || author.hour > 23
+        {
+            return None;
+        }
+        Some(GenerationRequest {
+            plan,
+            author,
+            confirmed: true,
+        })
+    });
+    let confirmed = move || {
+        request
+            .get()
+            .is_some_and(|request| approved.get().as_ref() == Some(&request))
+    };
+    Effect::new(move |_| {
+        let current = request.get();
+        if !open.get() || approved.get_untracked() != current {
+            approved.set(None);
+        }
+    });
+    view! {
+        <section class="repository-export" id="repository-export">
+            <h3>"Generate Git repository"</h3>
+            <p class="generator-note">"Review the date distribution above. Generate a verified, standalone Git bundle locally, then clone and push it yourself."</p>
+            <div class="repository-fields">
+                <label class="generator-field">"Author name"<input class="generator-text-input" aria-label="Git author name" maxlength="254" prop:value=move||name.get() on:input=move|ev|name.set(event_target_value(&ev)) disabled=move||busy.get()/></label>
+                <label class="generator-field">"Author email (linked to GitHub)"<input class="generator-text-input" aria-label="Git author email" type="email" maxlength="254" prop:value=move||email.get() on:input=move|ev|email.set(event_target_value(&ev)) disabled=move||busy.get()/></label>
+                <label class="generator-field repository-message">"Commit message"<input class="generator-text-input" aria-label="Git commit message" maxlength="1024" prop:value=move||message.get() on:input=move|ev|message.set(event_target_value(&ev)) disabled=move||busy.get()/></label>
+                <label class="generator-field">"Local commit hour (0–23)"<input class="generator-text-input" aria-label="Git commit hour" type="number" min="0" max="23" prop:value=move||hour.get() on:input=move|ev|hour.set(event_target_value(&ev)) disabled=move||busy.get()/></label>
+                <label class="generator-field">"UTC offset in minutes"<input class="generator-text-input" aria-label="Git UTC offset" type="number" min="-720" max="840" prop:value=move||offset.get() on:input=move|ev|offset.set(event_target_value(&ev)) disabled=move||busy.get()/></label>
+            </div>
+            <p class="generator-note">"Use an email verified on your GitHub account, or its GitHub-provided private noreply email. UTC+08:00 is 480 minutes."</p>
+            <div class="repository-review">
+                {move||match plan.get(){Ok(Some(p))=>format!("{} commits across {} dates · @{}",p.summary.requested_commits,p.summary.dates_with_additions,p.profile.login),_=>"Fetch contributions and calculate a plan first.".to_owned()}}
+                <label class="generator-check"><input type="checkbox" aria-label="Confirm repository generation" prop:checked=confirmed disabled=move||request.get().is_none()||busy.get()
+                    on:change=move|ev|approved.set(if event_target_checked(&ev){request.get_untracked()}else{None})/>"I reviewed the plan, identity and commit times, and approve local generation."</label>
+            </div>
+            <button class="button primary" aria-label="Generate and download repository" disabled=move||!confirmed()||busy.get() on:click=move|_|{
+                let Some(payload)=request.get_untracked() else{return};
+                if approved.get_untracked().as_ref()!=Some(&payload)||busy.get_untracked(){return;}
+                busy.set(true);approved.set(None);status.set("Generating and verifying Git history…".into());
+                leptos::task::spawn_local(async move {
+                    let result = async {
+                        let response = Request::post("/api/git/generate").json(&payload).map_err(|_|"Could not encode generation request.".to_owned())?.send().await.map_err(|_|"Could not reach the local Git backend.".to_owned())?;
+                        if !response.ok(){return Err(response.json::<ApiError>().await.map(|e|e.message).unwrap_or_else(|_|"Repository generation failed.".into()));}
+                        let bytes=response.binary().await.map_err(|_|"Could not read the Git bundle.".to_owned())?;
+                        download_bundle(&bytes).map_err(|_|"Could not download the Git bundle.".to_owned())
+                    }.await;
+                    busy.set(false);status.set(result.map(|_|"Verified Git bundle downloaded.".to_owned()).unwrap_or_else(|e|e));
+                });
+            }>{move||if busy.get(){"Generating…"}else{"Generate & download bundle"}}</button>
+            <p class="repository-export-status" role="status">{move||status.get()}</p>
+            <details><summary>"Clone and publish manually"</summary>
+                <p class="generator-note">"Create a new, empty GitHub repository owned by you; replace the remote URL below with its URL. Review the history before pushing to its default branch."</p>
+                <pre>"git clone pixel-studio-artwork.bundle pixel-artwork\ncd pixel-artwork\ngit log --stat\ngit remote set-url origin https://github.com/YOU/NEW-REPO.git\ngit push -u origin main"</pre>
+                <p class="generator-note">"GitHub can take time to refresh contributions. Existing contributions and GitHub’s color scale affect the final graph."</p>
+            </details>
+        </section>
+    }
+}
+
 #[component]
 pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
     let dialog_ref = NodeRef::<html::Dialog>::new();
@@ -586,11 +716,15 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
                         <p class="generator-note">"GitHub assigns contribution levels relative to calendar activity. Forecasts are estimates, not guaranteed colors. Planning does not create or push Git history."</p>
                     </div>
                     <PlanTable state=state plan=plan/>
+                    <RepositoryExport plan=plan open=state.open/>
                 </div>
             </div>
             <footer class="generator-dialog-footer">
-                <span role="status">{move||{let message=state.export_status.get();if message.is_empty(){"Preview and download a plan before repository generation.".into()}else{message}}}</span>
+                <span role="status">{move||{let message=state.export_status.get();if message.is_empty(){"Preview the plan before repository generation.".into()}else{message}}}</span>
                 <div><button class="button secondary" on:click=move|_|state.open.set(false)>"Close"</button>
+                    <button class="button secondary" aria-label="Review repository export" on:click=move|_|{
+                        if let Some(export)=web_sys::window().and_then(|window|window.document()).and_then(|document|document.get_element_by_id("repository-export")){export.scroll_into_view();}
+                    }>"Export repository ↓"</button>
                     <button class="button primary" aria-label="Download commit plan" disabled=move||!matches!(plan.get(),Ok(Some(_)))
                         on:click=move|_|{
                             if let Ok(Some(plan))=plan.get_untracked(){

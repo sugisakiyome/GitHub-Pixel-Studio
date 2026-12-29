@@ -65,3 +65,11 @@ The pure pixel-core generator module owns 5×7 glyphs (including distinct lowerc
 ## Phase 3 — complete
 
 Read-only Axum GraphQL viewer integration, validated snapshots, observed/fixed/relative planning, budget checks, date-level comparison and JSON export. Real read-only API experiments verified inclusive leap-year, current-year and short-range boundaries, weekday consistency and totals. 42 workspace Rust tests, Clippy, Trunk Release and real Chromium account/plan checks passed. Repository generation remains Phase 4.
+
+Phase 3 source is published on `main` at `a1de615`.
+
+## Phase 4 — local Git repository export
+
+The editor binds explicit approval to the current plan and author settings. The local backend rebuilds the plan against its authenticated snapshot, checks the budget and runs one isolated generation at a time. The native crate streams commits into a new Git repository and checks the resulting history before returning a cloneable bundle containing `main` and `HEAD`. Publication is manual.
+
+52 workspace Rust tests passed on Windows, including real Git clones, Unicode identities and messages, leap days, UTC offsets from −12 to +14, timeout cleanup, deterministic history, existing repository isolation, stale snapshots and approval failures. Formatting, strict Clippy and the Trunk release build passed. A Chromium run on a real 2024 calendar exercised 17 checks and downloaded a 720-commit bundle covering 72 dates. The offline clone matched the planned count, test email, message and UTC+08:00 schedule. Native profile rendering after publication has not been tested.
