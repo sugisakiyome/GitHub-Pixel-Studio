@@ -12,6 +12,8 @@ Once you have `GitHub-Pixel-Studio-0.1.0-windows-x64.zip`:
 2. Double-click `GitHub-Pixel-Studio.exe`.
 3. The local server starts and opens the studio in your default browser. Keep the server terminal open while working.
 
+You can also run `GitHub-Pixel-Studio-0.1.0-windows-x64-setup.exe` to install the same portable payload for the current Windows user, with optional Start menu and desktop shortcuts. The ZIP remains the no-install distribution. Release artifacts, checksums and the corresponding source archive are described in the [release process](releasing.md#english).
+
 The executable contains the editor, so Rust, Cargo, Trunk and a separate frontend build are unnecessary. The drawing tools, image conversion and project editing work offline in a modern browser. Internet access is required to fetch your real GitHub contributions and publish a repository manually.
 
 To generate a Git repository bundle, install [Git](https://git-scm.com/downloads) 2.28 or newer and ensure `git --version` works from PowerShell. To fetch contributions, the app can use an existing [GitHub CLI](https://cli.github.com/) login automatically. From PowerShell, you can check or establish that login with:
@@ -101,6 +103,8 @@ See the [README](../README.md) for the artwork-to-GitHub workflow and [troublesh
 1. 将压缩包完整解压到任意文件夹。
 2. 双击 `GitHub-Pixel-Studio.exe`。
 3. 本地服务启动后，会在默认浏览器中自动打开编辑器。使用期间请保持服务终端窗口处于打开状态。
+
+也可以运行 `GitHub-Pixel-Studio-0.1.0-windows-x64-setup.exe`，为当前 Windows 用户安装同一份便携版内容，并可选择开始菜单和桌面快捷方式。ZIP 仍然是免安装分发方式。发布产物、校验和以及对应源码归档见[发布流程](releasing.md#简体中文)。
 
 程序已经内置网页编辑器，无需安装 Rust、Cargo 或 Trunk，也无需单独编译前端。绘画、图片转换与项目编辑均支持离线使用。获取真实 GitHub 贡献数据或手动发布仓库时需要联网。
 

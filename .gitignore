@@ -1,5 +1,7 @@
 /target/
 /frontend/dist/
+/scripts/__pycache__/
+/target/portable-installer-payload/
 
 .env
 .env.*

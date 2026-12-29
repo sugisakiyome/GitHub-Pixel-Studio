@@ -108,6 +108,6 @@ The English and Simplified Chinese guides share a light/dark logo, a screenshot 
 
 The standalone x64 executable serves its embedded release editor over loopback, opens the browser and recognizes an existing local instance. The GitHub panel checks local Git and credential availability and includes a collapsible guide in five languages. Installation and troubleshooting instructions cover both portable and developer builds.
 
-The Windows packaging script builds an executable, a portable distribution with documentation and an example, the matching source archive, and SHA-256 checksums. Run `./scripts/package-windows.ps1` from a clean checkout with PowerShell, Git, Rust and Trunk. Artifacts are written to `target/portable`.
+The Windows packaging script builds an executable, a portable distribution with documentation and an example, the matching source archive, and SHA-256 checksums. Run `./scripts/package-windows.ps1` from a clean checkout with PowerShell, Git, Rust and Trunk. Artifacts are written to `target/portable`. Version checks, the changelog, the portable setup package and the gated release workflow are described in [docs/releasing.md](releasing.md).
 
 Local verification covers 64 workspace tests and 19 backend tests with the portable feature enabled, including the shared backend tests. Chrome exercises the normal and embedded editors with an offline calendar, actual Git export and clone, five language preferences, and responsive widths from 320 to 1440 px. Remote CI remains subject to the repository's Actions billing settings.

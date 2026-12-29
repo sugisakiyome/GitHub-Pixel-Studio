@@ -62,7 +62,7 @@
 
 ## 快速开始
 
-**Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md)
+**Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md) · [发布流程](docs/releasing.md#简体中文)
 
 **Docker 体验版 / 自托管** · 已安装 Docker 时，执行 `docker compose --profile demo up --build`，打开 http://127.0.0.1:8090 即可在浏览器试用（无需登录，可本地绘制与导出）。自托管可复制 `.env.example` 为 `.env` 并设置 `GITHUB_TOKEN`，再执行 `docker compose --profile selfhost up --build`，访问 http://127.0.0.1:8091，可同步贡献日历并导出 Git Bundle。说明见 [Docker、自托管与在线体验](docs/docker.md)。
 
@@ -131,7 +131,7 @@ git push -u origin main
 
 ## 参与开发
 
-请参阅 [提交、PR 和测试规范](CONTRIBUTING.md)。项目使用 [AGPL-3.0-only](LICENSE) 许可证。
+请参阅 [提交、PR 和测试规范](CONTRIBUTING.md) 以及 [发布流程](docs/releasing.md#简体中文)。项目使用 [AGPL-3.0-only](LICENSE) 许可证。
 
 Leptos 编辑器在 WebAssembly 中渲染 SVG。独立 Rust crate 负责像素画、图像转换、日历规划和本地 Git 生成。Axum 提供静态应用和已登录用户的日历读取接口。
 

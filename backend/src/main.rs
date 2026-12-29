@@ -186,7 +186,7 @@ impl CalendarRequest {
 impl AppState {
     fn new(token: Option<String>, mode: Mode) -> Result<Self, reqwest::Error> {
         let client = reqwest::Client::builder()
-            .user_agent("GitHub-Pixel-Studio/0.1.0")
+            .user_agent(concat!("GitHub-Pixel-Studio/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(20))
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
@@ -810,6 +810,7 @@ mod tests {
         Arc::get_mut(&mut state.0).unwrap().git_version = None;
         let value = serde_json::to_value(state.status()).unwrap();
         assert_eq!(value["product"], "GitHub Pixel Studio");
+        assert_eq!(value["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(value["portable"], cfg!(feature = "portable"));
         assert_eq!(value["mode"], "local");
         assert_eq!(value["configured"], true);
