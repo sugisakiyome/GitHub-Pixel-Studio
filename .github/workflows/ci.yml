@@ -24,6 +24,15 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build -p github-pixel-studio --target wasm32-unknown-unknown --locked
+      - name: Build the release editor
+        timeout-minutes: 40
+        shell: bash
+        run: |
+          cargo install trunk --version 0.22.3 --locked
+          cd frontend
+          trunk build --release --locked --skip-version-check
+      - run: cargo test -p pixel-studio-backend --features portable --locked
+      - run: cargo clippy -p pixel-studio-backend --features portable --all-targets --locked -- -D warnings
       - uses: actions/setup-node@v4
         if: runner.os == 'Linux'
         with:
@@ -31,7 +40,10 @@ jobs:
       - name: Build and exercise the release editor in Chrome
         if: runner.os == 'Linux'
         timeout-minutes: 30
+        run: cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapture
+      - name: Verify the Windows portable package
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          cargo install trunk --version 0.22.3 --locked
-          (cd frontend && trunk build --release --locked --skip-version-check)
-          cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapture
+          ./scripts/package-windows.ps1 -SkipFrontend
+          ./target/portable/GitHub-Pixel-Studio.exe --no-gh --check
