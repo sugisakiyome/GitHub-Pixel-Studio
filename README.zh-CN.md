@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
   <img src="https://img.shields.io/badge/workspace-0.1.0-3269b3" alt="workspace 0.1.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-306850" alt="AGPL-3.0-only"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">快速开始</a> · <a href="#publish">发布作品</a> · <a href="#develop">参与开发</a></p>
@@ -59,6 +60,12 @@
 <a id="start"></a>
 
 ## 快速开始
+
+**Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md)
+
+在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。
+
+### 从源码构建
 
 通过 [rustup](https://rustup.rs/) 安装稳定版 Rust，准备好 Git，然后在终端运行下列命令。
 
@@ -120,6 +127,8 @@ git push -u origin main
 <a id="develop"></a>
 
 ## 参与开发
+
+请参阅 [提交、PR 和测试规范](CONTRIBUTING.md)。项目使用 [AGPL-3.0-only](LICENSE) 许可证。
 
 Leptos 编辑器在 WebAssembly 中渲染 SVG。独立 Rust crate 负责像素画、图像转换、日历规划和本地 Git 生成。Axum 提供静态应用和已登录用户的日历读取接口。
 

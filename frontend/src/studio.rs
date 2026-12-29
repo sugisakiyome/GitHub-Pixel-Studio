@@ -1,3 +1,4 @@
+use crate::i18n::{Language, tr};
 use crate::session::{MAX_DOCUMENT_BYTES, Project, Session};
 use chrono::{Datelike, NaiveDate};
 use contribution_core::{Calendar, Range};
@@ -113,6 +114,7 @@ pub struct Studio {
     pub zoom: RwSignal<f64>,
     pub hover: RwSignal<Option<Point>>,
     pub status: RwSignal<String>,
+    pub language: RwSignal<Language>,
     pub preserve_dates: RwSignal<bool>,
     pub space: RwSignal<bool>,
     pub today: NaiveDate,
@@ -155,7 +157,7 @@ pub fn download_json(filename: &str, json: &str) -> Result<(), JsValue> {
 }
 
 impl Studio {
-    pub fn new() -> Self {
+    pub fn new(language: RwSignal<Language>) -> Self {
         let today = today();
         let (project, status) =
             match storage().and_then(|store| store.get_item(STORAGE_KEY).ok().flatten()) {
@@ -178,6 +180,7 @@ impl Studio {
             zoom: RwSignal::new(1.0),
             hover: RwSignal::new(None),
             status: RwSignal::new(status),
+            language,
             preserve_dates: RwSignal::new(false),
             space: RwSignal::new(false),
             today,
@@ -200,8 +203,8 @@ impl Studio {
                     .map_err(|_| "Could not save project locally".to_owned())
             });
         self.status.set(match result {
-            Ok(()) => "Saved locally".into(),
-            Err(error) => error,
+            Ok(()) => tr(self.language.get_untracked(), "Saved locally"),
+            Err(error) => tr(self.language.get_untracked(), &error),
         });
     }
 
@@ -251,7 +254,7 @@ impl Studio {
         }
         let mut new = old.clone();
         if let Err(error) = new.change_range(range, self.preserve_dates.get_untracked()) {
-            self.status.set(error.into());
+            self.status.set(tr(self.language.get_untracked(), error));
             return;
         }
         let old_count = old.layers.painted_cells();
@@ -259,14 +262,16 @@ impl Studio {
         if old_count > new_count
             && !web_sys::window()
                 .and_then(|w| {
-                    w.confirm_with_message(
+                    w.confirm_with_message(&tr(
+                        self.language.get_untracked(),
                         "Changing the range clips some artwork. Continue? You can undo this.",
-                    )
+                    ))
                     .ok()
                 })
                 .unwrap_or(false)
         {
-            self.status.set("Range change cancelled".into());
+            self.status
+                .set(tr(self.language.get_untracked(), "Range change cancelled"));
             return;
         }
         if self.session.try_update(|s| s.replace(new)).unwrap_or(false) {
@@ -301,9 +306,9 @@ impl Studio {
             .map_err(|_| JsValue::from_str("Could not serialize project"))
             .and_then(|json| download_json("github-pixel-studio.json", &json));
         self.status.set(if result.is_ok() {
-            "Project exported".into()
+            tr(self.language.get_untracked(), "Project exported")
         } else {
-            "Could not export project".into()
+            tr(self.language.get_untracked(), "Could not export project")
         });
     }
 
@@ -312,7 +317,10 @@ impl Studio {
         input.set_value("");
         let Some(file) = file else { return };
         if file.size() > MAX_DOCUMENT_BYTES as f64 {
-            self.status.set("Project file is too large".into());
+            self.status.set(tr(
+                self.language.get_untracked(),
+                "Project file is too large",
+            ));
             return;
         }
         leptos::task::spawn_local(async move {
@@ -330,7 +338,7 @@ impl Studio {
                     });
                     self.save();
                 }
-                Err(error) => self.status.set(error),
+                Err(error) => self.status.set(tr(self.language.get_untracked(), &error)),
             }
         });
     }
@@ -436,8 +444,10 @@ impl Studio {
                 .session
                 .with_untracked(|s| s.project.layers.active_visible())
             {
-                self.status
-                    .set("Show the active layer before drawing".into());
+                self.status.set(tr(
+                    self.language.get_untracked(),
+                    "Show the active layer before drawing",
+                ));
                 return;
             }
             if tool == Tool::Fill {

@@ -130,6 +130,11 @@ async function exercise({ send, evaluate }) {
   for (let i = 0; i < 2; i++) {
     await evaluate("document.querySelector('.github-launch').click()");
     await waitFor(() => evaluate("!!document.querySelector('#github-dialog[open] .integration-graphs')"), 'contribution graphs');
+    await waitFor(() => evaluate("document.querySelector('.integration-fetch')?.disabled === false"), 'local GitHub status');
+    assert(await evaluate("document.querySelector('.environment-ready')?.parentElement.textContent.includes('Git ')"));
+    const guide = '.environment-guide-toggle';
+    assert.equal(await evaluate(`document.querySelector('${guide}').getAttribute('aria-expanded')`), String(i === 0));
+    if (i === 0) await evaluate(`document.querySelector('${guide}').click()`);
     assert.deepEqual(await levels('target-contribution-grid'), painted);
     if (i === 0) {
       await evaluate(`document.querySelector('[aria-label="Fetch GitHub contributions"]').click()`);
@@ -188,6 +193,31 @@ async function exercise({ send, evaluate }) {
   assert.deepEqual(await levels('editor-canvas'), await levels('contribution-preview'));
   await evaluate("document.querySelector('.layer-row.active .visibility-button').click()");
   assert.equal((await levels('editor-canvas')).filter(Boolean).length, 72);
+  const locales = [
+    ['zh-CN', '铅笔'], ['ja', '鉛筆'], ['fr', 'Crayon'], ['ru', 'Карандаш'], ['en', 'Pencil'],
+  ];
+  for (const [code, pencil] of locales) {
+    await evaluate(`{
+      const language = document.querySelector('.language-picker select');
+      language.value = '${code}';
+      language.dispatchEvent(new Event('change', {bubbles: true}));
+    }`);
+    assert.equal(await evaluate("document.documentElement.lang"), code);
+    assert.equal(await evaluate("document.querySelector('.tool span').textContent"), pencil);
+    const previewDays = await evaluate("[...document.querySelectorAll('#contribution-preview text[x=\"4\"]')].map(e => e.textContent)");
+    const editorDays = await evaluate("[...document.querySelectorAll('#editor-canvas text[x=\"7\"]')].map(e => e.textContent)");
+    assert.equal(previewDays.length, 3);
+    assert.deepEqual(previewDays, [editorDays[1], editorDays[3], editorDays[5]]);
+    await evaluate('window.previousPage = true');
+    await send('Page.reload');
+    await waitFor(() => evaluate("!window.previousPage && !!document.querySelector('.tool span')"), 'saved language');
+    assert.equal(await evaluate("document.querySelector('.language-picker select').value"), code);
+    assert.equal((await levels('editor-canvas')).filter(Boolean).length, 72);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await viewport(width, 900);
+      assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), code + ' overflow at ' + width);
+    }
+  }
   console.log('Passed editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
 }
 

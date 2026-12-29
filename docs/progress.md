@@ -66,7 +66,7 @@ The pure pixel-core generator module owns 5×7 glyphs (including distinct lowerc
 
 Read-only Axum GraphQL viewer integration, validated snapshots, observed/fixed/relative planning, budget checks, date-level comparison and JSON export. Real read-only API experiments verified inclusive leap-year, current-year and short-range boundaries, weekday consistency and totals. 42 workspace Rust tests, Clippy, Trunk Release and real Chromium account/plan checks passed. Repository generation remains Phase 4.
 
-Phase 3 source is published on `main` at `a1de615`.
+Phase 3 source is published on `main` at `a1de615`; Phase 4 was merged from `c8dbf99` into the isolated localization branch.
 
 ## Phase 4 — local Git repository export
 
@@ -75,6 +75,14 @@ The editor binds explicit approval to the current plan and author settings. The 
 52 workspace Rust tests passed on Windows, including real Git clones, Unicode identities and messages, leap days, UTC offsets from −12 to +14, timeout cleanup, deterministic history, existing repository isolation, stale snapshots and approval failures. Formatting, strict Clippy and the Trunk release build passed. A Chromium run on a real 2024 calendar exercised 17 checks and downloaded a 720-commit bundle covering 72 dates. The offline clone matched the planned count, test email, message and UTC+08:00 schedule. Native profile rendering after publication has not been tested.
 
 ## Phase 5 — responsive layout and browser regression coverage
+
+### Language switching
+
+Added an English-default language selector for Simplified Chinese, English, Japanese, French and Russian. The chosen language is stored independently under `github-pixel-studio.language.v1`; it does not alter project JSON. Translation lookup lives in `frontend/src/i18n.rs`, so new UI strings can be added to the centralized `tr` catalog. Editor controls, tool names and descriptions, generators and templates, GitHub planning, repository generation, accessible names, status/error messages, calendar weekday/month labels and formatted cell dates use the selected language reactively.
+
+Rust tests (56 workspace tests), rustfmt, Clippy with warnings denied, and the frozen offline Trunk 0.22.3 Release build pass using the installed wasm-bindgen CLI. A real Edge session on an isolated localhost port verified all five language options, localized Git repository generation controls and errors, dynamic default layer/commit text, and language preference persistence after reload.
+
+### Layout and rendering
 
 Local Chrome tests at 320, 390, 768, 1024 and 1440 px passed 286 layout and interaction checks across the editor, generators, plan table and repository export. The test used a real 2024 snapshot and a nonempty plan. The updated layout wraps long toolbars, keeps the export controls reachable and scrolls commands within the dialog.
 
@@ -95,3 +103,11 @@ The Windows and Ubuntu GitHub Actions jobs for `c8dbf99` were blocked before sta
 ### Project presentation
 
 The English and Simplified Chinese guides share a light/dark logo, a screenshot of the editable example and six recordings of the release build. The planning recording uses a sample calendar. The browser test imports `examples/pixel-hearts.json` and checks that hiding the Hearts layer reduces the visible artwork from 126 to 72 dates. Both guides passed local link, anchor and media checks.
+
+## Phase 6 — Windows portable application
+
+The standalone x64 executable serves its embedded release editor over loopback, opens the browser and recognizes an existing local instance. The GitHub panel checks local Git and credential availability and includes a collapsible guide in five languages. Installation and troubleshooting instructions cover both portable and developer builds.
+
+The Windows packaging script builds an executable, a portable distribution with documentation and an example, the matching source archive, and SHA-256 checksums. Run `./scripts/package-windows.ps1` from a clean checkout with PowerShell, Git, Rust and Trunk. Artifacts are written to `target/portable`.
+
+Local verification covers 64 workspace tests and 19 backend tests with the portable feature enabled, including the shared backend tests. Chrome exercises the normal and embedded editors with an offline calendar, actual Git export and clone, five language preferences, and responsive widths from 320 to 1440 px. Remote CI remains subject to the repository's Actions billing settings.

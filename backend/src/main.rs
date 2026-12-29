@@ -1,6 +1,9 @@
 //! Local GitHub integration and verified Git bundle export for the WASM editor.
 
+#[cfg(feature = "portable")]
+mod assets;
 mod github_api;
+mod launch;
 
 use axum::{
     Json, Router,
@@ -44,6 +47,7 @@ struct Inner {
     cache: Mutex<Option<Cached>>,
     requests: Semaphore,
     generation: Arc<Semaphore>,
+    git_version: Option<String>,
 }
 
 struct Cached {
@@ -159,22 +163,34 @@ impl AppState {
             cache: Mutex::new(None),
             requests: Semaphore::new(2),
             generation: Arc::new(Semaphore::new(1)),
+            git_version: launch::git_version(),
         })))
     }
 }
 
 #[derive(Serialize)]
 struct Status {
+    product: &'static str,
+    version: &'static str,
+    portable: bool,
+    git_version: Option<String>,
     configured: bool,
 }
 
+impl AppState {
+    fn status(&self) -> Status {
+        Status {
+            product: "GitHub Pixel Studio",
+            version: env!("CARGO_PKG_VERSION"),
+            portable: cfg!(feature = "portable"),
+            git_version: self.0.git_version.clone(),
+            configured: self.0.token.is_some(),
+        }
+    }
+}
+
 async fn status(State(state): State<AppState>) -> impl IntoResponse {
-    (
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(Status {
-            configured: state.0.token.is_some(),
-        }),
-    )
+    ([(header::CACHE_CONTROL, "no-store")], Json(state.status()))
 }
 
 async fn calendar(
@@ -316,6 +332,13 @@ async fn generate(
             &error.to_string(),
         )
     })?;
+    if state.0.git_version.is_none() {
+        return Err(Failure::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "git_unavailable",
+            "Install Git 2.28 or newer and restart GitHub Pixel Studio.",
+        ));
+    }
     let permit = Arc::clone(&state.0.generation)
         .try_acquire_owned()
         .map_err(|_| {
@@ -400,38 +423,54 @@ async fn local_only(request: Request, next: Next) -> Response {
 
 struct Config {
     addr: SocketAddr,
-    dist: PathBuf,
+    dist: Option<PathBuf>,
     use_gh: bool,
+    open: bool,
+    check: bool,
+    default_port: bool,
 }
 
 impl Config {
-    fn parse() -> Result<Option<Self>, String> {
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Self>, String> {
         let mut config = Self {
             addr: "127.0.0.1:8090".parse().unwrap(),
-            dist: "frontend/dist".into(),
-            use_gh: false,
+            dist: (!cfg!(feature = "portable")).then(|| "frontend/dist".into()),
+            use_gh: cfg!(feature = "portable"),
+            open: cfg!(feature = "portable"),
+            check: false,
+            default_port: true,
         };
-        let mut args = env::args().skip(1);
         while let Some(argument) = args.next() {
             match argument.as_str() {
                 "--help" | "-h" => {
                     println!(
-                        "pixel-studio-backend [--use-gh] [--addr 127.0.0.1:8090] [--dist frontend/dist]"
+                        "GitHub Pixel Studio [--use-gh|--no-gh] [--open|--no-open] [--addr 127.0.0.1:8090] [--dist frontend/dist] [--check] [--version]"
                     );
                     println!(
-                        "Credentials are read from GITHUB_TOKEN or an existing gh login when --use-gh is specified."
+                        "Portable builds default to --open and --use-gh. --no-gh skips gh login lookup. GITHUB_TOKEN and GH_TOKEN are still honored."
                     );
                     return Ok(None);
                 }
                 "--use-gh" => config.use_gh = true,
+                "--no-gh" => config.use_gh = false,
+                "--no-open" => config.open = false,
+                "--open" => config.open = true,
+                "--check" => config.check = true,
+                "--version" | "-V" => {
+                    println!("GitHub Pixel Studio {}", env!("CARGO_PKG_VERSION"));
+                    return Ok(None);
+                }
                 "--addr" => {
+                    config.default_port = false;
                     config.addr = args
                         .next()
                         .ok_or("missing address")?
                         .parse()
                         .map_err(|_| "invalid address")?
                 }
-                "--dist" => config.dist = args.next().ok_or("missing static directory")?.into(),
+                "--dist" => {
+                    config.dist = Some(args.next().ok_or("missing static directory")?.into())
+                }
                 _ => return Err(format!("unknown option: {argument}")),
             }
         }
@@ -470,16 +509,56 @@ impl Config {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let Some(config) = Config::parse()? else {
+    let Some(config) = Config::parse(env::args().skip(1))? else {
         return Ok(());
     };
-    if !config.dist.join("index.html").is_file() {
+    if config
+        .dist
+        .as_ref()
+        .is_some_and(|path| !path.join("index.html").is_file())
+    {
         return Err(
             "Frontend bundle missing. Run trunk build --release in frontend or supply --dist."
                 .into(),
         );
     }
+    if config.check {
+        let state = AppState::new(config.token())?;
+        println!("{}", serde_json::to_string_pretty(&state.status())?);
+        return Ok(());
+    }
+    // Prefer a stable fallback so repeated launches find the same localStorage.
+    let mut candidate = config.addr;
+    let mut fallback = [18090, 0].into_iter();
+    let listener = loop {
+        match tokio::net::TcpListener::bind(candidate).await {
+            Ok(listener) => break listener,
+            Err(error)
+                if error.kind() == std::io::ErrorKind::AddrInUse
+                    && config.default_port
+                    && cfg!(feature = "portable") =>
+            {
+                if launch::existing_studio(candidate).await {
+                    println!("GitHub Pixel Studio already running at http://{candidate}");
+                    if config.open {
+                        launch::open_browser(candidate)?;
+                    }
+                    return Ok(());
+                }
+                eprintln!(
+                    "Port {} is occupied. A different port uses separate browser storage.",
+                    candidate.port()
+                );
+                candidate.set_port(fallback.next().ok_or(error)?);
+            }
+            Err(error) => return Err(error.into()),
+        }
+    };
+    let addr = listener.local_addr()?;
     let state = AppState::new(config.token())?;
+    if state.0.git_version.is_none() {
+        eprintln!("Git 2.28+ is required for repository export. Editing remains available.");
+    }
     let configured = state.0.token.is_some();
     let api = Router::new()
         .route("/api/github/status", get(status))
@@ -487,23 +566,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/git/generate", post(generate))
         .route_layer(middleware::from_fn(local_only))
         .with_state(state);
-    let app = api.fallback_service(ServeDir::new(config.dist));
-    let listener = tokio::net::TcpListener::bind(config.addr).await?;
+    let app = serve_editor(api, config.dist);
     println!(
         "GitHub Pixel Studio: http://{} (GitHub credential {})",
-        listener.local_addr()?,
+        addr,
         if configured {
             "configured"
         } else {
             "not configured"
         }
     );
+    if config.open
+        && let Err(error) = launch::open_browser(addr)
+    {
+        eprintln!("Open http://{addr} in your browser ({error}).");
+    }
+    println!("Keep this window open. Press Ctrl+C to stop.");
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
     Ok(())
+}
+
+fn serve_editor(api: Router, directory: Option<PathBuf>) -> Router {
+    match directory {
+        Some(dist) => api.fallback_service(ServeDir::new(dist)),
+        #[cfg(feature = "portable")]
+        None => api.fallback_service(assets::router()),
+        #[cfg(not(feature = "portable"))]
+        None => unreachable!("source builds always have an external frontend"),
+    }
 }
 
 #[cfg(test)]
@@ -515,6 +609,59 @@ mod tests {
         planner::PlanSettings,
     };
     use pixel_core::{Level, PixelArt};
+
+    #[test]
+    fn launch_defaults_and_overrides() {
+        let defaults = Config::parse(std::iter::empty()).unwrap().unwrap();
+        assert_eq!(defaults.addr.to_string(), "127.0.0.1:8090");
+        assert_eq!(defaults.use_gh, cfg!(feature = "portable"));
+        assert_eq!(defaults.open, cfg!(feature = "portable"));
+        assert_eq!(defaults.dist.is_none(), cfg!(feature = "portable"));
+        assert!(defaults.default_port);
+        let args = [
+            "--addr",
+            "127.0.0.1:0",
+            "--dist",
+            "assets",
+            "--use-gh",
+            "--no-gh",
+            "--open",
+            "--no-open",
+            "--check",
+        ];
+        let config = Config::parse(args.into_iter().map(String::from))
+            .unwrap()
+            .unwrap();
+        assert_eq!(config.addr.port(), 0);
+        assert_eq!(config.dist, Some(PathBuf::from("assets")));
+        assert!(!config.default_port && !config.open && !config.use_gh && config.check);
+    }
+
+    #[test]
+    fn rejects_remote_or_incomplete_launch_arguments() {
+        for args in [
+            vec!["--addr", "0.0.0.0:8090"],
+            vec!["--addr", "[::]:8090"],
+            vec!["--addr", "localhost"],
+            vec!["--addr"],
+            vec!["--dist"],
+            vec!["--unknown"],
+        ] {
+            assert!(Config::parse(args.into_iter().map(String::from)).is_err());
+        }
+    }
+
+    #[test]
+    fn status_reports_capabilities_without_credentials() {
+        let mut state = AppState::new(Some("never-expose-this-token".into())).unwrap();
+        Arc::get_mut(&mut state.0).unwrap().git_version = None;
+        let value = serde_json::to_value(state.status()).unwrap();
+        assert_eq!(value["product"], "GitHub Pixel Studio");
+        assert_eq!(value["portable"], cfg!(feature = "portable"));
+        assert_eq!(value["configured"], true);
+        assert!(value["git_version"].is_null());
+        assert!(!value.to_string().contains("never-expose-this-token"));
+    }
 
     fn generation_fixture() -> (Cached, GenerateRequest) {
         let calendar = Calendar::new(Range::Year(2024)).unwrap();
@@ -591,6 +738,7 @@ mod tests {
         let state = AppState::new(Some("test-only".into())).unwrap();
         *state.0.cache.lock().await = Some(cached);
         let app = Router::new()
+            .route("/api/github/status", get(status))
             .route(
                 "/api/github/calendar",
                 get(move |Query(request): Query<CalendarRequest>| async move {
@@ -601,8 +749,8 @@ mod tests {
             )
             .route("/api/git/generate", post(generate))
             .route_layer(middleware::from_fn(local_only))
-            .with_state(state)
-            .fallback_service(ServeDir::new(dist));
+            .with_state(state);
+        let app = serve_editor(app, (!cfg!(feature = "portable")).then_some(dist));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

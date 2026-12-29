@@ -13,11 +13,14 @@
   <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
   <img src="https://img.shields.io/badge/workspace-0.1.0-3269b3" alt="workspace 0.1.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-306850" alt="AGPL-3.0-only"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">Quick start</a> · <a href="#publish">Publish</a> · <a href="#develop">Contribute</a></p>
 
 **Draw on your GitHub contribution calendar.** Each column is a week and each pixel is a date. Sketch in the browser, compare your design with your own contributions, then export a standalone Git repository for manual publication.
+
+The interface includes a language selector for 简体中文, English, 日本語, Français and Русский. English is the default. The selection is saved in browser local storage.
 
 ![Layered PIXEL lettering between two hearts in the editor and live calendar](docs/media/editor.png)
 
@@ -59,6 +62,10 @@ Try the [layered sample project](examples/pixel-hearts.json). Download the raw J
 <a id="start"></a>
 
 ## Quick start
+
+**Windows x64 portable build** · Extract the portable ZIP, double-click `GitHub-Pixel-Studio.exe` and keep the server window open. The editor opens in your browser. You can draw offline. Exporting a Git bundle requires Git 2.28 or newer. [Installation and startup options](docs/installation.md) · [Troubleshooting](docs/troubleshooting.md)
+
+### Build from source
 
 Install stable Rust with [rustup](https://rustup.rs/) and Git. Run these commands from a terminal.
 
@@ -120,6 +127,8 @@ Existing contributions remain visible. GitHub determines which commits count and
 <a id="develop"></a>
 
 ## Contributing
+
+See the [pull request and testing guidelines](CONTRIBUTING.md). GitHub Pixel Studio is distributed under [AGPL-3.0-only](LICENSE).
 
 The Leptos editor renders SVG in WebAssembly. Rust crates handle artwork, image conversion, calendar planning and native Git generation. Axum serves the release build and reads the signed-in viewer’s calendar.
 
