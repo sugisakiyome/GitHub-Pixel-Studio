@@ -20,7 +20,7 @@
 
 **把 GitHub 贡献日历变成画布。** 每列是一周，每个像素对应一天。在浏览器里创作，对照自己的真实贡献记录预览效果，再导出独立 Git 仓库，自行决定何时推送。
 
-![编辑器和实时贡献图中，PIXEL 文字两侧各有一颗爱心](docs/media/editor.png)
+![编辑器和实时贡献图中，PIXEL 文字两侧各有一颗爱心](docs/media/editor-zh.png)
 
 想直接试用？下载 [分层示例工程](examples/pixel-hearts.json) 的原始 JSON 文件，在编辑器里点击 **Open**，再切换 **Hearts** 图层。
 
@@ -63,7 +63,7 @@
 
 **Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md)
 
-在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。
+在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。[查看手机界面](docs/media/mobile-zh.png)
 
 ### 从源码构建
 
