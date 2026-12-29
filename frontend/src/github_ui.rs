@@ -953,6 +953,15 @@ fn RepositoryExport(
     let private_repo = RwSignal::new(true);
     let push_confirmed = RwSignal::new(false);
     let repos = RwSignal::new(Vec::<RemoteRepo>::new());
+    Effect::new(move |_| {
+        let _ = (
+            repo_name.get(),
+            create_repo.get(),
+            private_repo.get(),
+            owner.get(),
+        );
+        push_confirmed.set(false);
+    });
     let request = Memo::new(move |_| {
         if !state.environment.with(Environment::can_generate) {
             return None;
@@ -1065,6 +1074,7 @@ fn RepositoryExport(
             <Show when=move||state.desktop() && !generation_id.get().is_empty()>
                 <div class="desktop-publish">
                     <h3><T text="Publish to GitHub"/></h3>
+                    <p class="generator-note"><T text="Git will retry network failures automatically, then check the GitHub API."/></p>
                     <p class="generator-note">{move||format!("{} {} · {} {}", generated_commits.get(), tr(language.get(),"commits"), tr(language.get(),"Target branch"), "main")}</p>
                     <label class="generator-check"><input type="checkbox" aria-label=move||tr(language.get(),"Create a new repository") prop:checked=move||create_repo.get() on:change=move|ev|create_repo.set(event_target_checked(&ev))/><T text="Create a new repository"/></label>
                     <label class="generator-field"><T text="Repository name"/><input class="generator-text-input" aria-label=move||tr(language.get(),"GitHub repository name") maxlength="100" prop:value=move||repo_name.get() on:input=move|ev|repo_name.set(event_target_value(&ev))/></label>
@@ -1103,8 +1113,25 @@ fn RepositoryExport(
                         leptos::task::spawn_local(async move {
                             let result=async {
                                 let response=Request::post("/api/git/publish").json(&payload).map_err(|_|tr(language.get_untracked(),"Could not encode publish request."))?.send().await.map_err(|_|tr(language.get_untracked(),"Could not reach the local Git backend."))?;
-                                if !response.ok(){return Err(tr(language.get_untracked(), &response.json::<ApiError>().await.map(|e|e.message).unwrap_or_else(|_|"GitHub push failed.".into())));}
-                                Ok(tr(language.get_untracked(),"Verified history pushed to GitHub."))
+                                let lang=language.get_untracked();
+                                if !response.ok(){
+                                    let Ok(error)=response.json::<ApiError>().await else{return Err(tr(lang,"GitHub push failed."))};
+                                    let message=tr(lang,&error.message);
+                                    if error.code=="created_push_failed" {
+                                        if payload["name"].as_str()==Some(repo_name.get_untracked().as_str()){
+                                            create_repo.set(false);
+                                        }
+                                        return Err(format!("{} {message}", tr(lang,"Repository created. Retry using this existing repository.")));
+                                    }
+                                    return Err(message);
+                                }
+                                let result=response.json::<serde_json::Value>().await.unwrap_or_default();
+                                let method=match result["transport"].as_str(){
+                                    Some("system-proxy")=>tr(lang,"System proxy"),
+                                    Some("github-api")=>"GitHub API".to_owned(),
+                                    _=>"Git".to_owned()
+                                };
+                                Ok(format!("{} ({method})",tr(lang,"Verified history pushed to GitHub.")))
                             }.await;
                             busy.set(false);status.set(result.unwrap_or_else(|e|tr(language.get_untracked(), &e)));
                         });

@@ -3057,6 +3057,7 @@ name = "pixel-studio-backend"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "chrono",
  "contribution-core",
  "dirs 6.0.0",

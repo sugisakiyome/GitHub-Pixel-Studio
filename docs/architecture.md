@@ -141,3 +141,9 @@ Tauri 2 与浏览器共用 Axum 库和同一套 Leptos 编辑器。桌面端固�
 桌面构建通过后端的 `embed` 特性打包一次压缩后的静态资源，Tauri 窗口加载本地服务。桌面配置与各 crate 的版本由工作区版本脚本同步校验。
 
 CSR+SVG、纯 Rust Core、mask 日期映射、显式估算等级、只生成新仓库及预算确认策略已经确认。Phase 0 完成调研和架构设计。Phase 1 实现 Cargo Workspace、pixel-core、contribution-core 与 Leptos 客户端编辑器。Phase 2 增加独立 image-processing crate 和 pixel-core 的位图文字/图案模块，三个生成器通过统一 PixelArt 类型及单次历史事务插入新顶层。图片预览与处理在 WASM 内完成，项目文件沿用版本 1，保存生成后的贡献等级和图层。Phase 3 已实现真实贡献数据与 Commit Plan，并通过真实只读 API 实验。Phase 4 已实现独立 Git 历史生成和仓库导出。实际验证结果记录于 progress.md。
+
+## 桌面版贡献合成和发布重试
+
+计划中的 `blend` 缺省为 `Target`，按日期补齐像素所需的最小数量。`Additive` 将像素对应的数量作为增量，保留原始贡献。相对估算只缩放预测色阶，不循环放大增量。预算、快照、日期和确认校验在两种模式下保持一致。变更计划后必须重新生成并确认。
+
+发布使用同一份已验证的 bundle。网络错误会触发一次 Git 重试，Windows 优先使用系统为 GitHub 选定的本机 HTTP 代理。两次传输都失败后，通过 GitHub REST API 核对 main。若远端已是本地末次提交则直接完成。若远端是本地历史的前缀则补齐其余对象，若仓库已有其他分支但缺少 main 则尝试创建 main。每个 Git 树和提交的 SHA 必须与本地一致，最后才会非强制地更新引用并回读。空仓库、无关历史、权限或校验错误会停止操作。不会通过追加占位提交、关闭证书检查或强推改变结果。

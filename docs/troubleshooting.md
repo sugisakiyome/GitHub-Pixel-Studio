@@ -31,6 +31,10 @@ The desktop app signs in only with GitHub device flow. The built-in app is **Pix
 
 ### Desktop push is refused
 
+After a network failure, Studio retries Git using the Windows loopback HTTP proxy when configured. If Git still cannot connect, it checks the remote through the GitHub API. The URL and token stay separate. A successful retry shows the transport used. If repository creation succeeded but the push failed, leave **Create a new repository** unchecked and select that same repository.
+
+GitHub [cannot create the first reference of an empty repository through the Git database API](https://docs.github.com/en/rest/git/refs#create-a-reference). Restore Git connectivity for the first push. Do not initialize a README or add a placeholder commit. The API fallback verifies every tree and commit before publishing and can take considerably longer for large plans. Check the remote before retrying a timed-out operation.
+
 Publishing requires a fresh contribution snapshot, a newly generated history, a repository owned by the signed-in account, the `main` branch, and an explicit confirmation of the target shown in the window. The app does not force-push. If the remote already contains unrelated commits, create a new empty repository instead of rewriting history.
 
 ### GitHub data is unavailable
@@ -120,6 +124,10 @@ Press `Ctrl+C` in the server's terminal or close that terminal window. Closing t
 桌面版仅通过 GitHub 设备码流程登录。内置应用名为 **Pixel Studio for GitHub**。登录失败时，请按[安装说明](installation.md#桌面版)检查是否有旧配置覆盖内置值，重点检查  `GITHUB_PIXEL_STUDIO_CLIENT_ID` 或 `oauth.json`。应用不会内置 client secret。开始登录后，请在 `https://github.com/login/device` 输入界面显示的代码。如果设备码过期，请重新开始登录。已授权的会话过期后，请先退出再登录。
 
 ### 桌面版拒绝推送
+
+网络连接失败时，应用会重试 Git。Windows 已配置本机 HTTP 代理时，重试会使用该代理。仍无法连接时，应用会通过 GitHub API 核对远端并尝试发布。成功后会显示实际使用的方式。若建仓成功但推送失败，请取消勾选「创建新仓库」，选择同一个已有仓库重试。
+
+GitHub [不允许通过 Git 数据库 API 在空仓库创建首个分支](https://docs.github.com/en/rest/git/refs#create-a-reference)。首次推送需要恢复 Git 网络连接。请勿初始化 README 或额外创建占位提交。API 逐个校验目录树和提交，大型计划耗时较长。若网络中断，请先检查远端再重试。
 
 发布需要未过期的贡献快照、刚刚生成的历史、当前登录账户拥有的仓库、`main` 分支，以及对窗口中所示目标的明确确认。应用不会强制推送。如果远程仓库已有无关提交，请新建空仓库，不要改写历史。
 

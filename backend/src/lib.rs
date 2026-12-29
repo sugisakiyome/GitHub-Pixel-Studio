@@ -834,6 +834,7 @@ struct PublishRequest {
 
 #[derive(Serialize)]
 struct PublishResponse {
+    transport: &'static str,
     owner: String,
     name: String,
     branch: String,
@@ -916,6 +917,13 @@ async fn publish_repo(
             prepared.login.clone(),
         )
     };
+    let _publishing = state.0.generation.try_acquire().map_err(|_| {
+        Failure::new(
+            StatusCode::CONFLICT,
+            "generation_busy",
+            "A generation or publish operation is already running.",
+        )
+    })?;
     if request.create {
         publish::create_owned_repo(
             &state.0.client,
@@ -932,23 +940,30 @@ async fn publish_repo(
         .map_err(|error| Failure::new(StatusCode::BAD_REQUEST, error.code(), &error.message()))?;
     publish::assert_github_remote(&remote, &login, request.name.trim())
         .map_err(|error| Failure::new(StatusCode::FORBIDDEN, error.code(), &error.message()))?;
-    let bundle = prepared.0;
-    let token_for_push = token.clone();
-    tokio::task::spawn_blocking(move || {
-        publish::push_verified_bundle(&bundle, &remote, Some(&token_for_push), &env::temp_dir())
-    })
+    let transport = publish::publish_history(
+        &state.0.client,
+        &state.0.api_base,
+        &token,
+        &login,
+        request.name.trim(),
+        prepared.0,
+    )
     .await
-    .map_err(|_| {
+    .map_err(|error| {
         Failure::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "push_failed",
-            "Git push failed.",
+            StatusCode::BAD_GATEWAY,
+            if request.create {
+                "created_push_failed"
+            } else {
+                error.code()
+            },
+            &error.message(),
         )
-    })?
-    .map_err(|error| Failure::new(StatusCode::BAD_GATEWAY, error.code(), &error.message()))?;
+    })?;
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(PublishResponse {
+            transport,
             html_url: format!("https://github.com/{login}/{}", request.name),
             owner: login,
             name: request.name,

@@ -18,6 +18,7 @@ name = "pixel-studio-backend"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.22"
 contribution-core.workspace = true
 git-generator.workspace = true
 pixel-core.workspace = true

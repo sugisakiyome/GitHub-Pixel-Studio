@@ -1,6 +1,8 @@
 //! Create or select a GitHub repository and push verified history without force.
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
+mod fallback;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -237,7 +239,7 @@ impl Scratch {
         let path = parent.join(format!(
             "gps-publish-{}-{}",
             std::process::id(),
-            Instant::now().elapsed().as_nanos()
+            std::sync::atomic::AtomicU64::fetch_add(&NEXT, 1, std::sync::atomic::Ordering::Relaxed)
         ));
         fs::create_dir(&path).map_err(|error| PublishError::Git(error.to_string()))?;
         Ok(Self(path))
@@ -290,15 +292,10 @@ fn run(args: &[&str], cwd: Option<&Path>) -> Result<String, PublishError> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Clone a verified bundle and push `main` without force. The token is passed
-/// through Git's extraHeader configuration and is never written into the remote URL.
-pub fn push_verified_bundle(
-    bundle: &[u8],
-    remote: &str,
-    token: Option<&str>,
-    scratch_parent: &Path,
-) -> Result<(), PublishError> {
-    if remote.contains('@') || remote.contains("force") {
+static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn checkout(bundle: &[u8], remote: &str, scratch_parent: &Path) -> Result<Scratch, PublishError> {
+    if remote.contains('@') {
         return Err(PublishError::ForbiddenRemote);
     }
     let scratch = Scratch::create(scratch_parent)?;
@@ -322,22 +319,48 @@ pub fn push_verified_bundle(
     if run(&["remote", "set-url", "origin", remote], Some(&repo)).is_err() {
         run(&["remote", "add", "origin", remote], Some(&repo))?;
     }
+    Ok(scratch)
+}
+
+fn push(repo: &Path, token: Option<&str>, proxy: Option<&str>) -> Result<(), PublishError> {
     let mut command = git();
-    command
-        .current_dir(&repo)
-        .args(["push", "origin", "main:main"]);
-    if let Some(token) = token {
+    command.current_dir(repo).args([
+        "-c",
+        "http.followRedirects=false",
+        "-c",
+        "http.lowSpeedLimit=1",
+        "-c",
+        "http.lowSpeedTime=25",
+    ]);
+    if let Some(proxy) = proxy {
+        command.args(["-c", &format!("http.proxy={proxy}")]);
+    }
+    command.args([
+        "push",
+        "--quiet",
+        "origin",
+        "refs/heads/main:refs/heads/main",
+    ]);
+    let encoded = token.map(|token| STANDARD.encode(format!("x-access-token:{token}")));
+    if let Some(encoded) = &encoded {
         command.env("GIT_CONFIG_COUNT", "1");
         command.env("GIT_CONFIG_KEY_0", "http.extraHeader");
         command.env(
             "GIT_CONFIG_VALUE_0",
-            format!("AUTHORIZATION: bearer {token}"),
+            format!("Authorization: Basic {encoded}"),
         );
     }
     let started = Instant::now();
     let mut child = command
         .spawn()
         .map_err(|error| PublishError::Git(error.to_string()))?;
+    let stderr = child.stderr.take().expect("piped Git stderr");
+    let reader = std::thread::spawn(move || {
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        let _ = stderr.take(65536).read_to_end(&mut bytes);
+        String::from_utf8_lossy(&bytes).into_owned()
+    });
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -351,17 +374,14 @@ pub fn push_verified_bundle(
             }
         }
     };
-    let stderr = child
-        .stderr
-        .take()
-        .map(|mut pipe| {
-            let mut bytes = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut pipe, &mut bytes);
-            String::from_utf8_lossy(&bytes).into_owned()
-        })
-        .unwrap_or_default();
+    let stderr = reader.join().unwrap_or_default();
     if !status.success() {
-        let message = stderr.replace(token.unwrap_or(""), "[redacted]");
+        let message = match (token, encoded) {
+            (Some(token), Some(encoded)) => stderr
+                .replace(&encoded, "[redacted]")
+                .replace(token, "[redacted]"),
+            _ => stderr,
+        };
         return Err(PublishError::Git(if message.trim().is_empty() {
             "Git push failed. The remote history was left unchanged.".into()
         } else {
@@ -370,6 +390,19 @@ pub fn push_verified_bundle(
     }
     Ok(())
 }
+
+#[cfg(test)]
+fn push_verified_bundle(
+    bundle: &[u8],
+    remote: &str,
+    token: Option<&str>,
+    parent: &Path,
+) -> Result<(), PublishError> {
+    let scratch = checkout(bundle, remote, parent)?;
+    push(&scratch.0.join("repo"), token, None)
+}
+
+pub use fallback::publish_history;
 
 #[cfg(test)]
 mod tests {
