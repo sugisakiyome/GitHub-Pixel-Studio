@@ -27,7 +27,7 @@ The browser associates saved drawings with the exact origin (scheme, hostname an
 
 ### Desktop GitHub sign-in does not start
 
-The desktop app signs in only with GitHub device flow. If the GitHub panel says a client ID is required, register an OAuth App with Device Flow enabled and set `GITHUB_PIXEL_STUDIO_CLIENT_ID` or `oauth.json` as described in [installation](installation.md#desktop-app). The app never ships a client secret. After you start sign-in, enter the displayed code at `https://github.com/login/device`. If the code expires, start sign-in again.
+The desktop app signs in only with GitHub device flow. The built-in app is **Pixel Studio for GitHub**. If sign-in fails, check for an outdated override in `GITHUB_PIXEL_STUDIO_CLIENT_ID` or `oauth.json` as described in [installation](installation.md#desktop-app). The app never ships a client secret. After you start sign-in, enter the displayed code at `https://github.com/login/device`. If the code expires, start sign-in again. If a previously authorized session expires, sign out and sign in again.
 
 ### Desktop push is refused
 
@@ -117,7 +117,7 @@ Press `Ctrl+C` in the server's terminal or close that terminal window. Closing t
 
 ### 桌面版无法开始 GitHub 登录
 
-桌面版仅通过 GitHub 设备码流程登录。如果面板提示需要 client ID，请按[安装说明](installation.md#桌面版)注册已启用 Device Flow 的 OAuth App，并设置 `GITHUB_PIXEL_STUDIO_CLIENT_ID` 或 `oauth.json`。应用不会内置 client secret。开始登录后，请在 `https://github.com/login/device` 输入界面显示的代码。如果代码过期，请重新开始登录。
+桌面版仅通过 GitHub 设备码流程登录。内置应用名为 **Pixel Studio for GitHub**。登录失败时，请按[安装说明](installation.md#桌面版)检查是否有旧配置覆盖内置值，重点检查  `GITHUB_PIXEL_STUDIO_CLIENT_ID` 或 `oauth.json`。应用不会内置 client secret。开始登录后，请在 `https://github.com/login/device` 输入界面显示的代码。如果设备码过期，请重新开始登录。已授权的会话过期后，请先退出再登录。
 
 ### 桌面版拒绝推送
 
