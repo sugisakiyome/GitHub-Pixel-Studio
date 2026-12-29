@@ -4,6 +4,9 @@ use chrono::{Datelike, Days, NaiveDate};
 use pixel_core::Point;
 use serde::{Deserialize, Serialize};
 
+pub mod github;
+pub mod planner;
+
 pub const DAYS_PER_WEEK: usize = 7;
 pub const FIRST_WEEKDAY: chrono::Weekday = chrono::Weekday::Sun;
 pub const MIN_YEAR: i32 = 1970;

@@ -1,10 +1,12 @@
 mod generator_ui;
+mod github_ui;
 mod session;
 mod studio;
 
 use chrono::Datelike;
 use contribution_core::{Calendar, Range};
 use generator_ui::{GeneratorDialog, GeneratorIcon, GeneratorTab};
+use github_ui::{GithubDialog, Integration};
 use leptos::{ev, prelude::*};
 use pixel_core::{Level, PixelArt, Point};
 use studio::{
@@ -71,6 +73,7 @@ fn Header(
     studio: Studio,
     range: Memo<Range>,
     generator: RwSignal<Option<GeneratorTab>>,
+    integration: Integration,
 ) -> impl IntoView {
     view! {
         <header class="topbar">
@@ -81,6 +84,9 @@ fn Header(
                         <GeneratorIcon tab=tab/><span>{tab.label()}</span>
                     </button>
                 }).collect_view()}
+                <button class="button generator-launch github-launch" aria-label="GitHub contributions and plan" on:click=move |_| integration.open.set(true)>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h2v2H7z M12 9h2v2h-2z M17 9h1v2h-1z M7 14h2v2H7z M12 14h2v2h-2z"/></svg><span>"GitHub"</span>
+                </button>
             </nav>
             <div class="file-actions">
                 <label class="button secondary import-button" title="Open project JSON"><span>"Open"</span>
@@ -236,6 +242,7 @@ fn ContributionPreview(
     studio: Studio,
     calendar: Memo<Calendar>,
     art: Memo<PixelArt>,
+    integration: Integration,
 ) -> impl IntoView {
     view! {
         <section class="preview-panel">
@@ -256,7 +263,7 @@ fn ContributionPreview(
                     {move || graph_cells(&calendar.get(), art, studio.today, true)}
                 </svg>
             </div>
-            <div class="preview-footer"><span class="muted">"Design estimate · no GitHub account connected"</span>
+            <div class="preview-footer"><span class="muted">{move||integration.connected_login(&calendar.get()).map(|login|format!("Design levels · GitHub snapshot for @{login}")).unwrap_or_else(||"Design estimate · no GitHub snapshot".into())}</span>
                 <div class="legend"><span>"Less"</span>{Level::ALL.map(|level| view! { <span class="legend-chip" style:background=color(level)></span> })}<span>"More"</span></div>
             </div>
         </section>
@@ -345,9 +352,13 @@ fn Inspector(studio: Studio) -> impl IntoView {
     }
 }
 
-fn register_shortcuts(studio: Studio, generator: RwSignal<Option<GeneratorTab>>) {
+fn register_shortcuts(
+    studio: Studio,
+    generator: RwSignal<Option<GeneratorTab>>,
+    integration: Integration,
+) {
     let keydown = window_event_listener(ev::keydown, move |event| {
-        if generator.get_untracked().is_some() {
+        if generator.get_untracked().is_some() || integration.open.get_untracked() {
             return;
         }
         let editing = event
@@ -422,19 +433,21 @@ fn register_shortcuts(studio: Studio, generator: RwSignal<Option<GeneratorTab>>)
 fn App() -> impl IntoView {
     let studio = Studio::new();
     let generator = RwSignal::new(None);
-    register_shortcuts(studio, generator);
+    let integration = Integration::new();
+    register_shortcuts(studio, generator, integration);
     let range = Memo::new(move |_| studio.session.with(|s| s.project.range));
     let calendar = Memo::new(move |_| studio.session.with(|s| s.project.calendar()));
     let art = Memo::new(move |_| studio.session.with(|s| s.project.layers.composite()));
     view! {
         <div class="app">
-            <Header studio=studio range=range generator=generator/>
+            <Header studio=studio range=range generator=generator integration=integration/>
             <main class="workspace"><Toolbar studio=studio/>
-                <div class="editor-column"><EditorCanvas studio=studio calendar=calendar art=art/><ContributionPreview studio=studio calendar=calendar art=art/></div>
+                <div class="editor-column"><EditorCanvas studio=studio calendar=calendar art=art/><ContributionPreview studio=studio calendar=calendar art=art integration=integration/></div>
                 <Inspector studio=studio/>
             </main>
             <footer class="statusbar"><span role="status"><i></i>{move || studio.status.get()}</span><span>{move || format!("{} × 7 · {} layers", calendar.get().width(), studio.session.with(|s| s.project.layers.len()))}</span><span>"GitHub Pixel Studio · Local workspace"</span></footer>
             <GeneratorDialog studio=studio tab=generator/>
+            <GithubDialog studio=studio state=integration/>
         </div>
     }
 }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["frontend", "crates/pixel-core", "crates/contribution-core", "crates/image-processing"]
+members = ["frontend", "backend", "crates/pixel-core", "crates/contribution-core", "crates/image-processing"]
 resolver = "3"
 
 [workspace.package]

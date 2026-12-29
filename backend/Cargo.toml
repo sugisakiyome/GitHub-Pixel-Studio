@@ -1,0 +1,15 @@
+[package]
+name = "pixel-studio-backend"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+contribution-core.workspace = true
+pixel-core.workspace = true
+chrono = { workspace = true, features = ["clock"] }
+serde.workspace = true
+serde_json.workspace = true
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "signal"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+tower-http = { version = "0.6", features = ["fs"] }

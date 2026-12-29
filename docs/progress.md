@@ -62,6 +62,6 @@ The pure pixel-core generator module owns 5×7 glyphs (including distinct lowerc
 - 74 Phase 2 browser assertions passed against actual Trunk Release resources, including PNG/JPEG/WebP file import, all quantization modes and controls, custom level mapping, text spacing/alignment and rejection, template selection/repetition, layer application, full preview equality, generated-project export/reimport, local storage, 54-column leap-year masks, file-size rejection, a 4096×4096 PNG decode, Escape cancellation and mobile layout.
 - The 50 Phase 1 browser regression checks passed again, covering mouse and touch editing, shapes, fill, history, layers, calendar ranges, zoom/pan, project files and persistence.
 
-## Phase 3 — next
+## Phase 3 — complete
 
-GitHub read-only integration, actual contributions calendar and level observations, contribution mapping and commit planning. Repository generation remains Phase 4.
+Read-only Axum GraphQL viewer integration, validated snapshots, observed/fixed/relative planning, budget checks, date-level comparison and JSON export. Real read-only API experiments verified inclusive leap-year, current-year and short-range boundaries, weekday consistency and totals. 42 workspace Rust tests, Clippy, Trunk Release and real Chromium account/plan checks passed. Repository generation remains Phase 4.

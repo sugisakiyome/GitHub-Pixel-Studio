@@ -133,6 +133,27 @@ fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok().flatten()
 }
 
+pub fn download_json(filename: &str, json: &str) -> Result<(), JsValue> {
+    let parts = js_sys::Array::new();
+    parts.push(&JsValue::from_str(json));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("application/json");
+    let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob)?;
+    let result = (|| -> Result<(), JsValue> {
+        let document = web_sys::window()
+            .and_then(|w| w.document())
+            .ok_or(JsValue::NULL)?;
+        let anchor: HtmlAnchorElement = document.create_element("a")?.dyn_into()?;
+        anchor.set_href(&url);
+        anchor.set_download(filename);
+        anchor.click();
+        Ok(())
+    })();
+    let _ = web_sys::Url::revoke_object_url(&url);
+    result
+}
+
 impl Studio {
     pub fn new() -> Self {
         let today = today();
@@ -274,27 +295,11 @@ impl Studio {
         if self.session.with_untracked(|s| s.in_transaction()) {
             return;
         }
-        let result = (|| -> Result<(), JsValue> {
-            let json = self
-                .session
-                .with_untracked(|s| s.project.encode())
-                .map_err(|_| JsValue::from_str("Could not serialize project"))?;
-            let parts = js_sys::Array::new();
-            parts.push(&JsValue::from_str(&json));
-            let options = web_sys::BlobPropertyBag::new();
-            options.set_type("application/json");
-            let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)?;
-            let url = web_sys::Url::create_object_url_with_blob(&blob)?;
-            let document = web_sys::window()
-                .and_then(|w| w.document())
-                .ok_or(JsValue::NULL)?;
-            let anchor: HtmlAnchorElement = document.create_element("a")?.dyn_into()?;
-            anchor.set_href(&url);
-            anchor.set_download("github-pixel-studio.json");
-            anchor.click();
-            web_sys::Url::revoke_object_url(&url)?;
-            Ok(())
-        })();
+        let result = self
+            .session
+            .with_untracked(|s| s.project.encode())
+            .map_err(|_| JsValue::from_str("Could not serialize project"))
+            .and_then(|json| download_json("github-pixel-studio.json", &json));
         self.status.set(if result.is_ok() {
             "Project exported".into()
         } else {

@@ -19,7 +19,7 @@ The editor supports:
 - Original 5×7 bitmap text with uppercase, lowercase, numerals and common symbols, spacing and full-week alignment.
 - Eleven original templates covering symbols, flowers, faces, animals, characters and geometric patterns, including repeatable motifs.
 
-Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub account integration and commit generation are planned for later phases.
+Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub integration uses a loopback-only Axum service with a server-side credential; repository generation follows in Phase 4.
 
 ## Run locally
 
@@ -64,3 +64,15 @@ cargo build -p github-pixel-studio --target wasm32-unknown-unknown --release --l
 
 - [Architecture and roadmap](docs/architecture.md)
 - [Development progress and verification](docs/progress.md)
+
+## GitHub contribution planning
+
+```sh
+gh auth status
+cd frontend
+trunk build --release
+cd ..
+cargo run -p pixel-studio-backend -- --use-gh
+```
+
+Open http://127.0.0.1:8090 and select GitHub, then Fetch contributions. Alternatively configure GITHUB_TOKEN before starting the backend. Credentials stay server-side; generated plans contain no token. Observed, fixed and relative models are estimates. The planner reports budget violations, missing observations and future dates without generating Git history.
