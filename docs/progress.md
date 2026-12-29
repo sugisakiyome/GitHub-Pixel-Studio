@@ -111,3 +111,9 @@ The standalone x64 executable serves its embedded release editor over loopback, 
 The Windows packaging script builds an executable, a portable distribution with documentation and an example, the matching source archive, and SHA-256 checksums. Run `./scripts/package-windows.ps1` from a clean checkout with PowerShell, Git, Rust and Trunk. Artifacts are written to `target/portable`.
 
 Local verification covers 64 workspace tests and 19 backend tests with the portable feature enabled, including the shared backend tests. Chrome exercises the normal and embedded editors with an offline calendar, actual Git export and clone, five language preferences, and responsive widths from 320 to 1440 px. Remote CI remains subject to the repository's Actions billing settings.
+
+## Phase 7 — Tauri 2 desktop application
+
+The desktop host opens the existing editor in a Tauri 2 window instead of the system browser. Desktop sign-in uses GitHub device flow with a configurable OAuth App client ID and no embedded client secret. The token stays in the OS credential store or an owner-only config file. After plan approval, the app can generate verified history, create or choose a repository owned by the signed-in account, show the target repository and `main` branch, and push only after an explicit confirmation. Force-push is not used. The portable and browser workflow remains available.
+
+See the pull request for measured desktop artifact sizes, platform notes and remaining verification.

@@ -256,6 +256,8 @@ body:has(.generator-dialog[open]) { overflow: hidden; }
 /* Read-only GitHub snapshot and commit-plan workspace. */
 .github-launch { border-color: #405b4a; color: #a5dfa8; background: #23342d; }
 .github-dialog { width: min(1280px,calc(100vw - 32px)); }
+.github-dialog[open] { height: min(900px, calc(100dvh - 40px)); }
+.integration-layout { min-height: 420px; }
 .github-header-actions { display:flex; align-items:center; gap:18px; }
 .github-header-actions .live-indicator { font-size:12px; }
 .integration-layout { display:grid; grid-template-columns:minmax(255px,292px) minmax(0,1fr); min-height:0; flex:1; overflow:hidden; }
@@ -348,6 +350,11 @@ body:has(.generator-dialog[open]) { overflow: hidden; }
 .repository-export details { min-width:0; color:#c0cedc; font-size:12px; }
 .repository-export summary { cursor:pointer; }
 .repository-export pre { overflow:auto; max-width:100%; padding:10px; border:1px solid #37434f; border-radius:5px; background:#0d1117; font-size:11px; }
+.desktop-login, .desktop-publish { display:grid; gap:8px; }
+.login-code { margin:0; font-size:22px; letter-spacing:.12em; font-weight:700; color:#9be2a2; }
+.desktop-publish { padding:12px; border:1px solid #405b4a; border-radius:6px; background:#1b2a22; }
+.desktop-publish h3 { margin:0; font-size:13px; }
+.desktop-publish select { width:100%; padding:7px 8px; border:1px solid #3a4856; border-radius:5px; background:#222c37; color:#cbd5e0; }
 @media(max-width:860px) {
     .repository-fields { grid-template-columns:minmax(0,1fr); }
     .integration-layout { display:flex; flex-direction:column; overflow:auto; }

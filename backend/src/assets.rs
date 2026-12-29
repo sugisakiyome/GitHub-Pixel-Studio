@@ -16,17 +16,35 @@ pub fn router() -> Router {
         .route("/{*path}", get(asset))
 }
 
-async fn asset(uri: Uri) -> Response {
-    asset_response(uri.path())
+async fn asset(uri: Uri, headers: axum::http::HeaderMap) -> Response {
+    asset_response(uri.path(), accepts_gzip(&headers))
 }
 
-fn asset_response(path: &str) -> Response {
+fn accepts_gzip(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(',').any(|part| part.trim().starts_with("gzip")))
+}
+
+fn decoded(bytes: &[u8], gzipped: bool) -> Vec<u8> {
+    if !gzipped {
+        return bytes.to_vec();
+    }
+    let mut decoder = flate2::read::GzDecoder::new(bytes);
+    let mut decoded = Vec::new();
+    std::io::Read::read_to_end(&mut decoder, &mut decoded).unwrap_or_default();
+    decoded
+}
+
+fn asset_response(path: &str, gzip: bool) -> Response {
     let name = if path == "/" {
         "index.html"
     } else {
         path.strip_prefix('/').unwrap_or(path)
     };
-    let Some((_, bytes)) = ASSETS.iter().find(|(asset_name, _)| *asset_name == name) else {
+    let Some((_, bytes, gzipped)) = ASSETS.iter().find(|(asset_name, _, _)| *asset_name == name)
+    else {
         return (StatusCode::NOT_FOUND, "Asset not found").into_response();
     };
     let cache = if fingerprinted(name) {
@@ -34,15 +52,30 @@ fn asset_response(path: &str) -> Response {
     } else {
         "no-cache"
     };
-    (
-        [
-            (header::CONTENT_TYPE, mime_type(name)),
-            (header::CACHE_CONTROL, cache),
-            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        ],
-        Bytes::from_static(bytes),
-    )
-        .into_response()
+    if gzip && *gzipped {
+        (
+            [
+                (header::CONTENT_TYPE, mime_type(name)),
+                (header::CACHE_CONTROL, cache),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::CONTENT_ENCODING, "gzip"),
+                (header::VARY, "Accept-Encoding"),
+            ],
+            Bytes::from_static(bytes),
+        )
+            .into_response()
+    } else {
+        let body = decoded(bytes, *gzipped);
+        (
+            [
+                (header::CONTENT_TYPE, mime_type(name)),
+                (header::CACHE_CONTROL, cache),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            body,
+        )
+            .into_response()
+    }
 }
 
 fn mime_type(name: &str) -> &'static str {
@@ -80,7 +113,7 @@ mod tests {
 
     #[tokio::test]
     async fn serves_index_and_all_embedded_assets_with_correct_bytes() {
-        let response = asset_response("/");
+        let response = asset_response("/", false);
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             response.headers()[header::CONTENT_TYPE],
@@ -96,8 +129,8 @@ mod tests {
                 .contains("GitHub Pixel Studio")
         );
 
-        for (name, expected) in ASSETS {
-            let response = asset_response(&format!("/{name}"));
+        for (name, expected, gzipped) in ASSETS {
+            let response = asset_response(&format!("/{name}"), false);
             assert_eq!(response.status(), StatusCode::OK);
             assert_eq!(response.headers()[header::CONTENT_TYPE], mime_type(name));
             assert_eq!(
@@ -107,7 +140,7 @@ mod tests {
             let body = axum::body::to_bytes(response.into_body(), usize::MAX)
                 .await
                 .unwrap();
-            assert_eq!(body.as_ref(), *expected);
+            assert_eq!(body.as_ref(), decoded(expected, *gzipped));
         }
     }
 
@@ -121,9 +154,9 @@ mod tests {
         assert!(fingerprinted("studio-12345678_bg.wasm"));
         assert!(!fingerprinted("index.html"));
         assert!(!fingerprinted("logo-mark.svg"));
-        for (name, _) in ASSETS.iter().filter(|(name, _)| fingerprinted(name)) {
+        for (name, _, _) in ASSETS.iter().filter(|(name, _, _)| fingerprinted(name)) {
             assert_eq!(
-                asset_response(&format!("/{name}")).headers()[header::CACHE_CONTROL],
+                asset_response(&format!("/{name}"), false).headers()[header::CACHE_CONTROL],
                 "public, max-age=31536000, immutable"
             );
         }
@@ -139,7 +172,7 @@ mod tests {
             "/assets/index.html",
             "/.trunk-lock",
         ] {
-            assert_eq!(asset_response(path).status(), StatusCode::NOT_FOUND);
+            assert_eq!(asset_response(path, false).status(), StatusCode::NOT_FOUND);
         }
     }
 }
