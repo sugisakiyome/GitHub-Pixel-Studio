@@ -1,5 +1,6 @@
 use crate::{
     color,
+    i18n::T,
     studio::{Studio, download_json},
 };
 use contribution_core::{
@@ -535,11 +536,11 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
             on:cancel=move|event:web_sys::Event|{event.prevent_default();state.open.set(false);}
             on:close=move|_:web_sys::Event|{if dialog_ref.get_untracked().is_some_and(|dialog|!dialog.open()){state.open.set(false);}}>
             <header class="generator-dialog-header">
-                <div><h2 id="github-title">"GitHub contributions & plan"</h2><span>{move||{
+                <div><h2 id="github-title"><T text="GitHub contributions & plan"/></h2><span>{move||{
                     let cal=calendar.get();
                     match(cal.start(),cal.end()){(Some(start),Some(end))=>format!("{} – {}",start.format("%b %d, %Y"),end.format("%b %d, %Y")),_=>"Simulation · select a dated calendar".into()}
                 }}</span></div>
-                <div class="github-header-actions"><span class="live-indicator"><i></i>"Read-only"</span><button class="icon-button" aria-label="Close GitHub panel" on:click=move|_|state.open.set(false)>"×"</button></div>
+                <div class="github-header-actions"><span class="live-indicator"><i></i><T text="Read-only"/></span><button class="icon-button" aria-label="Close GitHub panel" on:click=move|_|state.open.set(false)>"×"</button></div>
             </header>
             <div class="integration-layout">
                 <aside class="integration-controls">
@@ -548,15 +549,15 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
                 </aside>
                 <div class="integration-results">
                     <div class="integration-metrics">
-                        <div><span>"Observed contributions"</span><strong data-stat="baseline">{move||current_snapshot(state,&calendar.get()).map(|snapshot|snapshot.observed_total().to_string()).unwrap_or_else(||"—".into())}</strong></div>
-                        <div><span>"Estimated added commits"</span><strong data-stat="add">{move||plan.get().ok().flatten().map(|plan|plan.summary.requested_commits.to_string()).unwrap_or_else(||"—".into())}</strong></div>
+                        <div><span><T text="Observed contributions"/></span><strong data-stat="baseline">{move||current_snapshot(state,&calendar.get()).map(|snapshot|snapshot.observed_total().to_string()).unwrap_or_else(||"—".into())}</strong></div>
+                        <div><span><T text="Estimated added commits"/></span><strong data-stat="add">{move||plan.get().ok().flatten().map(|plan|plan.summary.requested_commits.to_string()).unwrap_or_else(||"—".into())}</strong></div>
                         <div><span>"Predicted matching dates"</span><strong data-stat="matches">{move||plan.get().ok().flatten().map(|plan|format!("{}/{}",plan.summary.matching_days,plan.summary.known_days)).unwrap_or_else(||"—".into())}</strong></div>
                     </div>
                     <div class="integration-graphs">
-                        <section class="integration-graph"><div><h3>"Actual GitHub contributions"</h3><label class="generator-check api-palette"><input type="checkbox" aria-label="Use API colors" prop:checked=move||state.api_palette.get() on:change=move|event|state.api_palette.set(event_target_checked(&event))/>"API colors"</label></div>
+                        <section class="integration-graph"><div><h3><T text="Actual GitHub contributions"/></h3><label class="generator-check api-palette"><input type="checkbox" aria-label="Use API colors" prop:checked=move||state.api_palette.get() on:change=move|event|state.api_palette.set(event_target_checked(&event))/>"API colors"</label></div>
                             {move||{let cal=calendar.get();let snapshot=current_snapshot(state,&cal);view!{<CalendarGraph kind=GraphKind::Actual calendar=cal target=target.get() snapshot=snapshot plan=None api_palette=state.api_palette.get()/>}}}
                         </section>
-                        <section class="integration-graph"><div><h3>"Target design"</h3><span>"Your editable artwork"</span></div>
+                        <section class="integration-graph"><div><h3><T text="Target design"/></h3><span>"Your editable artwork"</span></div>
                             {move||view!{<CalendarGraph kind=GraphKind::Target calendar=calendar.get() target=target.get() snapshot=None plan=None/>}}
                         </section>
                         <section class="integration-graph"><div><h3>"Estimated after planned commits"</h3><span>"Model prediction"</span></div>
@@ -590,7 +591,7 @@ pub fn GithubDialog(studio: Studio, state: Integration) -> impl IntoView {
             </div>
             <footer class="generator-dialog-footer">
                 <span role="status">{move||{let message=state.export_status.get();if message.is_empty(){"Preview and download a plan before repository generation.".into()}else{message}}}</span>
-                <div><button class="button secondary" on:click=move|_|state.open.set(false)>"Close"</button>
+                <div><button class="button secondary" on:click=move|_|state.open.set(false)><T text="Close"/></button>
                     <button class="button primary" aria-label="Download commit plan" disabled=move||!matches!(plan.get(),Ok(Some(_)))
                         on:click=move|_|{
                             if let Ok(Some(plan))=plan.get_untracked(){

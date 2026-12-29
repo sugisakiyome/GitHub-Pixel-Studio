@@ -27,6 +27,8 @@ button:not(:disabled):hover { border-color: #52606d; }
 .brand-mark i:nth-child(3) { background: #0e4429; }
 .brand-mark i:nth-child(4) { background: #26a641; }
 .file-actions, .command-group { display: flex; align-items: center; gap: 7px; }
+.language-picker { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.language-picker select { min-width: 92px; }
 .button, .icon-button, .small-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 7px 11px; font-size: 12px; font-weight: 600; white-space: nowrap; min-height: 32px; }
 .button.secondary { border-color: #36414d; background: #212a34; }
 .button.primary { background: #229541; border-color: #35ab53; color: #f6fff7; padding-inline: 13px; }
@@ -120,12 +122,14 @@ kbd { font-family: inherit; color: #acb8c6; font-size: 10px; font-weight: 500; p
 .statusbar > span:first-child { display: flex; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; }
 .statusbar > span:last-child { white-space: nowrap; }
 @media (max-width: 1100px) {
+    .language-picker > span { display: none; }
     .workspace { grid-template-columns: 64px minmax(0, 1fr) 245px; }
     .this-year { display: none; }
     .app { grid-template-rows: 62px auto minmax(0, 1fr) 31px; }
     .commandbar { min-height: 53px; padding: 8px; }
 }
 @media (max-width: 760px) {
+    .language-picker select { min-width: 76px; max-width: 92px; }
     .app { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
     .topbar { min-height: 60px; flex-wrap: wrap; padding: 10px; }
     .brand { font-size: 14px; }

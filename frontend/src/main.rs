@@ -1,5 +1,6 @@
 mod generator_ui;
 mod github_ui;
+mod i18n;
 mod session;
 mod studio;
 
@@ -7,6 +8,9 @@ use chrono::Datelike;
 use contribution_core::{Calendar, Range};
 use generator_ui::{GeneratorDialog, GeneratorIcon, GeneratorTab};
 use github_ui::{GithubDialog, Integration};
+use i18n::{
+    Language, T, date_label, day_name, load as load_language, month_name, save as save_language, tr,
+};
 use leptos::{ev, prelude::*};
 use pixel_core::{Level, PixelArt, Point};
 use studio::{
@@ -16,7 +20,6 @@ use wasm_bindgen::JsCast;
 
 const COLORS: [&str; 5] = ["#242c35", "#0e4429", "#006d32", "#26a641", "#39d353"];
 const LEVEL_NAMES: [&str; 5] = ["Empty", "Low", "Medium", "High", "Maximum"];
-const DAY_NAMES: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 fn color(level: Level) -> &'static str {
     COLORS[level as usize]
 }
@@ -52,14 +55,15 @@ fn ToolIcon(tool: Tool) -> impl IntoView {
 
 #[component]
 fn Toolbar(studio: Studio) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     view! {
         <aside class="toolbar" aria-label="Drawing tools">
             {Tool::ALL.into_iter().map(|tool| view! {
                 <button type="button" class="tool" class:active=move || studio.tool.get() == tool
                     aria-pressed=move || (studio.tool.get() == tool).to_string()
-                    title=format!("{} ({})", tool.label(), tool.key()) aria-label=format!("{} tool", tool.label())
+                    title=move || format!("{} ({})", tr(language.get(), tool.label()), tool.key()) aria-label=move || format!("{} tool", tr(language.get(), tool.label()))
                     on:click=move |_| studio.set_tool(tool)>
-                    <ToolIcon tool=tool/><span>{tool.label()}</span>
+                    <ToolIcon tool=tool/><span>{move || tr(language.get(), tool.label())}</span>
                 </button>
             }).collect_view()}
             <div class="toolbar-spacer"></div>
@@ -75,13 +79,14 @@ fn Header(
     generator: RwSignal<Option<GeneratorTab>>,
     integration: Integration,
 ) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     view! {
         <header class="topbar">
             <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>"GitHub "<b>"Pixel Studio"</b></span></div>
             <nav class="generator-actions" aria-label="Generate artwork">
                 {GeneratorTab::ALL.into_iter().map(|tab| view! {
-                    <button class="button generator-launch" aria-label=tab.title() on:click=move |_| generator.set(Some(tab))>
-                        <GeneratorIcon tab=tab/><span>{tab.label()}</span>
+                    <button class="button generator-launch" aria-label=move || tr(language.get(), tab.title()) on:click=move |_| generator.set(Some(tab))>
+                        <GeneratorIcon tab=tab/><span>{move || tr(language.get(), tab.label())}</span>
                     </button>
                 }).collect_view()}
                 <button class="button generator-launch github-launch" aria-label="GitHub contributions and plan" on:click=move |_| integration.open.set(true)>
@@ -89,13 +94,18 @@ fn Header(
                 </button>
             </nav>
             <div class="file-actions">
-                <label class="button secondary import-button" title="Open project JSON"><span>"Open"</span>
+                <label class="language-picker"><span><T text="Language"/></span><select aria-label="Language" prop:value=move || language.get().code() on:change=move |event| {
+                    let value = event_target_value(&event);
+                    let choice = Language::ALL.into_iter().find(|item| item.code() == value).unwrap_or(Language::English);
+                    language.set(choice); save_language(choice);
+                }>{Language::ALL.into_iter().map(|choice| view! { <option value=choice.code()>{choice.label()}</option> }).collect_view()}</select></label>
+                <label class="button secondary import-button" title="Open project JSON"><span><T text="Open"/></span>
                     <input type="file" accept=".json,application/json" aria-label="Open project" on:change=move |event| {
                         if let Some(input) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok()) { studio.import(input); }
                     }/>
                 </label>
-                <button class="button secondary" on:click=move |_| studio.save() title="Save locally (Ctrl+S)">"Save"</button>
-                <button class="button primary" on:click=move |_| studio.export()>"Export project" <span aria-hidden="true">"↗"</span></button>
+                <button class="button secondary" on:click=move |_| studio.save() title="Save locally (Ctrl+S)"><T text="Save"/></button>
+                <button class="button primary" on:click=move |_| studio.export()><T text="Export project"/> <span aria-hidden="true">"↗"</span></button>
             </div>
         </header>
         <div class="commandbar">
@@ -103,10 +113,10 @@ fn Header(
                 <button class="icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled=move || !studio.session.with(|s| s.can_undo()) on:click=move |_| studio.undo()>"↶"</button>
                 <button class="icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled=move || !studio.session.with(|s| s.can_redo()) on:click=move |_| studio.redo()>"↷"</button>
                 <span class="separator"></span>
-                <button class="button quiet" title="Clear all artwork (undoable)" on:click=move |_| studio.clear()>"Clear"</button>
+                <button class="button quiet" title="Clear all artwork (undoable)" on:click=move |_| studio.clear()><T text="Clear"/></button>
             </div>
             <div class="command-group range-controls">
-                <label for="range-mode">"Calendar"</label>
+                <label for="range-mode"><T text="Calendar"/></label>
                 <select id="range-mode" aria-label="Calendar range" prop:value=move || range_mode(range.get()) on:change=move |event| {
                     let target = event_target_value(&event);
                     studio.apply_range(match target.as_str() { "recent" => Range::Recent52 { end: studio.today }, "simulation" => Range::Simulation, _ => Range::Year(studio.today.year()) });
@@ -114,7 +124,7 @@ fn Header(
                         select.set_value(range_mode(studio.session.with_untracked(|s| s.project.range)));
                     }
                 }>
-                    <option value="year">"Year"</option><option value="recent">"Last 52 weeks"</option><option value="simulation">"Simulation"</option>
+                    <option value="year"><T text="Year"/></option><option value="recent"><T text="Last 52 weeks"/></option><option value="simulation"><T text="Simulation"/></option>
                 </select>
                 <input class="year-input" type="number" min="1970" max="9999" aria-label="Calendar year" disabled=move || !matches!(range.get(), Range::Year(_))
                     prop:value=move || match range.get() { Range::Year(year) => year, _ => studio.today.year() }.to_string()
@@ -125,14 +135,14 @@ fn Header(
                             input.set_value(&year.to_string());
                         }
                     }/>
-                <button class="button quiet this-year" on:click=move |_| studio.apply_range(Range::Year(studio.today.year()))>"This year"</button>
-                <label class="check-label" title="Retain matching dates when switching dated ranges"><input type="checkbox" prop:checked=move || studio.preserve_dates.get() on:change=move |event| studio.preserve_dates.set(event_target_checked(&event))/>"Keep dates"</label>
+                <button class="button quiet this-year" on:click=move |_| studio.apply_range(Range::Year(studio.today.year()))><T text="This year"/></button>
+                <label class="check-label" title="Retain matching dates when switching dated ranges"><input type="checkbox" prop:checked=move || studio.preserve_dates.get() on:change=move |event| studio.preserve_dates.set(event_target_checked(&event))/><T text="Keep dates"/></label>
             </div>
             <div class="command-group zoom-actions">
                 <button class="icon-button" aria-label="Zoom out" disabled=move || { studio.zoom.get() <= MIN_ZOOM } on:click=move |_| studio.zoom_at(studio.zoom.get_untracked() / 1.25, None)>"−"</button>
                 <span class="zoom-value">{move || format!("{:.0}%", studio.zoom.get() * 100.0)}</span>
                 <button class="icon-button" aria-label="Zoom in" disabled=move || { studio.zoom.get() >= MAX_ZOOM } on:click=move |_| studio.zoom_at(studio.zoom.get_untracked() * 1.25, None)>"+"</button>
-                <button class="button quiet" on:click=move |_| studio.fit()>"Fit"</button>
+                <button class="button quiet" on:click=move |_| studio.fit()><T text="Fit"/></button>
             </div>
         </div>
     }
@@ -143,21 +153,34 @@ fn cell_description(
     point: Point,
     level: Level,
     today: chrono::NaiveDate,
+    language: Language,
 ) -> String {
     let label = if let Some(date) = calendar.date_at(point) {
         if date > today {
-            format!("{} · future date", date.format("%a, %b %d, %Y"))
+            format!(
+                "{} · {}",
+                date_label(language, date),
+                tr(language, "future date")
+            )
         } else {
-            date.format("%a, %b %d, %Y").to_string()
+            date_label(language, date)
         }
     } else if calendar.valid(point) {
-        format!("Week {} · {}", point.x + 1, DAY_NAMES[point.y])
+        format!(
+            "{} {} · {}",
+            tr(language, "Week"),
+            point.x + 1,
+            day_name(language, point.y)
+        )
     } else {
-        return "Outside calendar range".into();
+        return tr(language, "Outside calendar range");
     };
     format!(
-        "{} · Level {} ({})",
-        label, level as u8, LEVEL_NAMES[level as usize]
+        "{} · {} {} ({})",
+        label,
+        tr(language, "Level"),
+        level as u8,
+        tr(language, LEVEL_NAMES[level as usize])
     )
 }
 
@@ -166,6 +189,7 @@ fn graph_cells(
     art: Memo<PixelArt>,
     today: chrono::NaiveDate,
     preview: bool,
+    language: Language,
 ) -> impl IntoView + use<> {
     (0..calendar.width() * 7).map(|i| {
         let point = Point { x: i % calendar.width(), y: i / calendar.width() };
@@ -179,19 +203,20 @@ fn graph_cells(
                 class=if valid { "grid-cell" } else { "grid-cell unavailable" }
                 fill=move || if valid { color(level.get()) } else { "transparent" }
                 data-x=point.x data-y=point.y data-level=move || level.get() as u8 data-valid=valid.to_string()>
-                <title>{move || cell_description(&calendar, point, level.get(), today)}</title>
+                <title>{move || cell_description(&calendar, point, level.get(), today, language)}</title>
             </rect>
         }
     }).collect_view()
 }
 #[component]
 fn EditorCanvas(studio: Studio, calendar: Memo<Calendar>, art: Memo<PixelArt>) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let width = move || canvas_width(&calendar.get());
     view! {
         <section class="canvas-panel">
             <div class="panel-heading canvas-heading">
-                <div><h2>"Canvas"</h2><span>{move || format!("{} × 7 pixels", calendar.get().width())}</span></div>
-                <span class="canvas-hint">"Draw on the grid · Space + drag to pan"</span>
+                <div><h2><T text="Canvas"/></h2><span>{move || format!("{} × 7 pixels", calendar.get().width())}</span></div>
+                <span class="canvas-hint"><T text="Draw on the grid · Space + drag to pan"/></span>
             </div>
             <div id="canvas-viewport" class="canvas-viewport"
                 class:panning=move || studio.tool.get() == Tool::Pan || studio.space.get()
@@ -211,12 +236,12 @@ fn EditorCanvas(studio: Studio, calendar: Memo<Calendar>, art: Memo<PixelArt>) -
                         on:pointerleave=move |_| studio.hover.set(None)>
                         <rect class="canvas-sheet" x="0" y="0" width=width height=CANVAS_HEIGHT rx="7"/>
                         {move || calendar.get().month_labels().into_iter().map(|(x, name)| view! {
-                            <text class="axis-label" x={LEFT + x as f64 * STEP} y="18">{name}</text>
+                            <text class="axis-label" x={LEFT + x as f64 * STEP} y="18">{month_name(language.get(), name)}</text>
                         }).collect_view()}
-                        {DAY_NAMES.into_iter().enumerate().map(|(i, name)| view! {
-                            <text class="axis-label" x="7" y={TOP + i as f64 * STEP + 11.0}>{name}</text>
+                        {(0..7).map(|i| view! {
+                            <text class="axis-label" x="7" y={TOP + i as f64 * STEP + 11.0}>{move || day_name(language.get(), i)}</text>
                         }).collect_view()}
-                        {move || graph_cells(&calendar.get(), art, studio.today, false)}
+                        {move || graph_cells(&calendar.get(), art, studio.today, false, language.get())}
                         {move || studio.hover.get().map(|point| view! {
                             <rect class="hover-outline" x={LEFT + point.x as f64 * STEP - 1.0} y={TOP + point.y as f64 * STEP - 1.0} width={CELL + 2.0} height={CELL + 2.0} rx="3"/>
                         })}
@@ -226,12 +251,12 @@ fn EditorCanvas(studio: Studio, calendar: Memo<Calendar>, art: Memo<PixelArt>) -
             <div class="canvas-footer">
                 <span class="muted">{move || {
                     let calendar = calendar.get();
-                    match (calendar.start(), calendar.end()) { (Some(start), Some(end)) => format!("{} – {}", start.format("%b %d, %Y"), end.format("%b %d, %Y")), _ => "Simulation · 52 weeks".into() }
+                    match (calendar.start(), calendar.end()) { (Some(start), Some(end)) => format!("{} – {}", date_label(language.get(), start), date_label(language.get(), end)), _ => tr(language.get(), "Simulation · 52 weeks") }
                 }}</span>
                 <span class="coordinate">{move || studio.hover.get().map(|point| {
                     let level = art.get().get(point).unwrap_or_default();
-                    cell_description(&calendar.get(), point, level, studio.today)
-                }).unwrap_or_else(|| "Hover a cell to inspect its date".into())}</span>
+                    cell_description(&calendar.get(), point, level, studio.today, language.get())
+                }).unwrap_or_else(|| tr(language.get(), "Hover a cell to inspect its date"))}</span>
             </div>
         </section>
     }
@@ -244,27 +269,28 @@ fn ContributionPreview(
     art: Memo<PixelArt>,
     integration: Integration,
 ) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     view! {
         <section class="preview-panel">
             <div class="panel-heading preview-heading">
-                <div><h2>"Contribution preview"</h2><span class="live-indicator"><i></i>"Live"</span></div>
-                <span class="muted">{move || format!("{} colored days", art.with(|art| art.pixels().iter().filter(|&&level| level != Level::Empty).count()))}</span>
+                <div><h2><T text="Contribution preview"/></h2><span class="live-indicator"><i></i><T text="Live"/></span></div>
+                <span class="muted">{move || format!("{} {}", art.with(|art| art.pixels().iter().filter(|&&level| level != Level::Empty).count()), tr(language.get(), "colored days"))}</span>
             </div>
             <div class="preview-scroll">
                 <svg id="contribution-preview" role="img" aria-label="Live contribution preview"
                     viewBox=move || format!("0 0 {} 119", 34 + calendar.get().width() * 13 + 6)
                     width=move || 34 + calendar.get().width() * 13 + 6 height="119">
                     {move || calendar.get().month_labels().into_iter().map(|(x, name)| view! {
-                        <text class="preview-label" x={34 + x * 13} y="13">{name}</text>
+                        <text class="preview-label" x={34 + x * 13} y="13">{month_name(language.get(), name)}</text>
                     }).collect_view()}
-                    {[(1, "Mon"), (3, "Wed"), (5, "Fri")].into_iter().map(|(i, name)| view! {
-                        <text class="preview-label" x="4" y={20 + i * 13 + 8}>{name}</text>
+                    {[1usize, 3, 5].into_iter().map(|i| view! {
+                        <text class="preview-label" x="4" y={20 + i as i32 * 13 + 8}>{day_name(language.get(), i)}</text>
                     }).collect_view()}
-                    {move || graph_cells(&calendar.get(), art, studio.today, true)}
+                    {move || graph_cells(&calendar.get(), art, studio.today, true, language.get())}
                 </svg>
             </div>
             <div class="preview-footer"><span class="muted">{move||integration.connected_login(&calendar.get()).map(|login|format!("Design levels · GitHub snapshot for @{login}")).unwrap_or_else(||"Design estimate · no GitHub snapshot".into())}</span>
-                <div class="legend"><span>"Less"</span>{Level::ALL.map(|level| view! { <span class="legend-chip" style:background=color(level)></span> })}<span>"More"</span></div>
+                <div class="legend"><span><T text="Less"/></span>{Level::ALL.map(|level| view! { <span class="legend-chip" style:background=color(level)></span> })}<span><T text="More"/></span></div>
             </div>
         </section>
     }
@@ -272,6 +298,7 @@ fn ContributionPreview(
 
 #[component]
 fn Inspector(studio: Studio) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let layers = Memo::new(move |_| {
         studio.session.with(|s| {
             let layers = &s.project.layers;
@@ -292,24 +319,24 @@ fn Inspector(studio: Studio) -> impl IntoView {
     view! {
         <aside class="inspector" aria-label="Artwork properties">
             <section class="inspector-section color-panel">
-                <h2>"Contribution level"</h2><p class="section-help">"Five GitHub intensity levels"</p>
+                <h2><T text="Contribution level"/></h2><p class="section-help"><T text="Five GitHub intensity levels"/></p>
                 <div class="palette">
                     {Level::ALL.into_iter().map(|level| view! {
                         <button class="palette-button" class:selected=move || studio.level.get() == level
                             aria-pressed=move || (studio.level.get() == level).to_string()
-                            aria-label=format!("Level {} {}", level as u8, LEVEL_NAMES[level as usize]) title=LEVEL_NAMES[level as usize]
+                            aria-label=move || format!("{} {} {}", tr(language.get(), "Level"), level as u8, tr(language.get(), LEVEL_NAMES[level as usize])) title=move || tr(language.get(), LEVEL_NAMES[level as usize])
                             on:click=move |_| studio.level.set(level)>
                             <span class="palette-color" style:background=color(level)></span><span>{level as u8}</span>
                         </button>
                     }).collect_view()}
                 </div>
                 <div class="selected-level"><span class="large-swatch" style:background=move || color(studio.level.get())></span>
-                    <div><strong>{move || LEVEL_NAMES[studio.level.get() as usize]}</strong><span>{move || format!("Level {} of 4", studio.level.get() as u8)}</span></div>
+                    <div><strong>{move || tr(language.get(), LEVEL_NAMES[studio.level.get() as usize])}</strong><span>{move || format!("{} {} / 4", tr(language.get(), "Level"), studio.level.get() as u8)}</span></div>
                     <code>{move || color(studio.level.get()).to_uppercase()}</code>
                 </div>
             </section>
             <section class="inspector-section tool-properties">
-                <h2>"Tool properties"</h2>
+                <h2><T text="Tool properties"/></h2>
                 <div class="tool-detail">{move || view! { <ToolIcon tool=studio.tool.get()/> }}<strong>{move || studio.tool.get().label()}</strong><kbd>{move || studio.tool.get().key()}</kbd></div>
                 <div class="property-row"><span>"Brush size"</span><strong>"1 pixel"</strong></div>
                 <p class="section-help">{move || match studio.tool.get() {
@@ -324,7 +351,7 @@ fn Inspector(studio: Studio) -> impl IntoView {
                 }}</p>
             </section>
             <section class="inspector-section layers-panel">
-                <div class="section-heading"><h2>"Layers"</h2><button class="small-button" aria-label="Add layer" title="Add layer" disabled=move || { layers.with(|(_, l)| l.len() >= pixel_core::MAX_LAYERS) } on:click=move |_| studio.edit(|p| { p.layers.add(); })>"+"</button></div>
+                <div class="section-heading"><h2><T text="Layers"/></h2><button class="small-button" aria-label="Add layer" title="Add layer" disabled=move || { layers.with(|(_, l)| l.len() >= pixel_core::MAX_LAYERS) } on:click=move |_| studio.edit(|p| { p.layers.add(); })>"+"</button></div>
                 <div class="layers-list">
                     {move || {
                         let (active, values) = layers.get();
@@ -342,10 +369,10 @@ fn Inspector(studio: Studio) -> impl IntoView {
                 <div class="layer-controls">
                     <button class="button secondary" title="Move active layer up" aria-label="Move layer up" disabled=move || { layers.with(|(active, values)| *active + 1 >= values.len()) } on:click=move |_| studio.edit(|p| { p.layers.move_active(true); })>"↑"</button>
                     <button class="button secondary" title="Move active layer down" aria-label="Move layer down" disabled=move || layers.with(|(active, _)| *active == 0) on:click=move |_| studio.edit(|p| { p.layers.move_active(false); })>"↓"</button>
-                    <button class="button secondary" aria-label="Delete active layer" disabled=move || { layers.with(|(_, values)| values.len() <= 1) } on:click=move |_| studio.edit(|p| { p.layers.remove_active(); })>"Delete"</button>
+                    <button class="button secondary" aria-label="Delete active layer" disabled=move || { layers.with(|(_, values)| values.len() <= 1) } on:click=move |_| studio.edit(|p| { p.layers.remove_active(); })><T text="Delete"/></button>
                 </div>
             </section>
-            <section class="inspector-section shortcuts"><h2>"Shortcuts"</h2>
+            <section class="inspector-section shortcuts"><h2><T text="Shortcuts"/></h2>
                 <div><span>"Undo / Redo"</span><kbd>"Ctrl Z / ⇧ Z"</kbd></div><div><span>"Pan"</span><kbd>"Space"</kbd></div><div><span>"Zoom"</span><kbd>"Scroll"</kbd></div>
             </section>
         </aside>
@@ -431,7 +458,10 @@ fn register_shortcuts(
 
 #[component]
 fn App() -> impl IntoView {
-    let studio = Studio::new();
+    let language = RwSignal::new(load_language());
+    save_language(language.get_untracked());
+    provide_context(language);
+    let studio = Studio::new(language);
     let generator = RwSignal::new(None);
     let integration = Integration::new();
     register_shortcuts(studio, generator, integration);
@@ -439,7 +469,7 @@ fn App() -> impl IntoView {
     let calendar = Memo::new(move |_| studio.session.with(|s| s.project.calendar()));
     let art = Memo::new(move |_| studio.session.with(|s| s.project.layers.composite()));
     view! {
-        <div class="app">
+        <div class="app" lang=move || language.get().code()>
             <Header studio=studio range=range generator=generator integration=integration/>
             <main class="workspace"><Toolbar studio=studio/>
                 <div class="editor-column"><EditorCanvas studio=studio calendar=calendar art=art/><ContributionPreview studio=studio calendar=calendar art=art integration=integration/></div>

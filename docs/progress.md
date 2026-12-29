@@ -65,3 +65,9 @@ The pure pixel-core generator module owns 5×7 glyphs (including distinct lowerc
 ## Phase 3 — complete
 
 Read-only Axum GraphQL viewer integration, validated snapshots, observed/fixed/relative planning, budget checks, date-level comparison and JSON export. Real read-only API experiments verified inclusive leap-year, current-year and short-range boundaries, weekday consistency and totals. 42 workspace Rust tests, Clippy, Trunk Release and real Chromium account/plan checks passed. Repository generation remains Phase 4.
+
+## Phase 5 — language switching (in progress)
+
+Added an English-default language selector for Simplified Chinese, English, Japanese, French and Russian. The chosen language is stored independently under `github-pixel-studio.language.v1`; it does not alter project JSON. Translation lookup lives in `frontend/src/i18n.rs`, so new UI strings can be added to the centralized `tr` catalog. Common editor controls, tool names, generator navigation and key GitHub panel labels use reactive translations. Calendar weekday/month labels, cell dates and the page language attribute follow the selection.
+
+Rust tests (45 workspace tests), rustfmt, Clippy with warnings denied, and locked optimized `wasm32-unknown-unknown` build pass. Trunk 0.22.3 could not complete its release pipeline because the sandbox could not resolve GitHub to download its matching wasm-bindgen archive; the already installed wasm-bindgen CLI did generate the browser JS/WASM output. Browser interaction verification could not proceed because the browser policy rejected local `file:` pages and its localhost connection was unavailable. Remaining interface copy and some formatted status/error text still need full catalog coverage before Phase 5 is complete.

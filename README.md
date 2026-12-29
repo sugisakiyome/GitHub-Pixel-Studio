@@ -4,6 +4,8 @@
 
 A client-side Rust/WASM pixel editor for GitHub contribution calendars.
 
+The interface includes a language selector for 简体中文, English, 日本語, Français and Русский. English is the default; the selection is saved in browser local storage.
+
 ## Editor and generators
 
 The editor supports:
