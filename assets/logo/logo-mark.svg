@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">GitHub Pixel Studio mark</title>
+  <desc id="desc">A pixel art canvas with contribution tiles and a bright green cursor pixel.</desc>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#111820"/>
+  <path d="M30 29h68v70H30z" fill="#18232d" stroke="#607080" stroke-width="3"/>
+  <g fill="#263541">
+    <rect x="40" y="39" width="10" height="10" rx="2"/><rect x="56" y="39" width="10" height="10" rx="2"/><rect x="72" y="39" width="10" height="10" rx="2"/><rect x="88" y="39" width="10" height="10" rx="2"/>
+    <rect x="40" y="55" width="10" height="10" rx="2"/><rect x="56" y="55" width="10" height="10" rx="2"/><rect x="72" y="55" width="10" height="10" rx="2"/><rect x="88" y="55" width="10" height="10" rx="2"/>
+    <rect x="40" y="71" width="10" height="10" rx="2"/><rect x="56" y="71" width="10" height="10" rx="2"/><rect x="72" y="71" width="10" height="10" rx="2"/><rect x="88" y="71" width="10" height="10" rx="2"/>
+    <rect x="40" y="87" width="10" height="10" rx="2"/><rect x="56" y="87" width="10" height="10" rx="2"/><rect x="72" y="87" width="10" height="10" rx="2"/><rect x="88" y="87" width="10" height="10" rx="2"/>
+  </g>
+  <g fill="#39d353">
+    <rect x="40" y="87" width="10" height="10" rx="2"/>
+    <rect x="56" y="71" width="10" height="10" rx="2"/>
+    <rect x="72" y="55" width="10" height="10" rx="2"/>
+    <rect x="88" y="39" width="10" height="10" rx="2"/>
+  </g>
+  <path d="M79 78 101 99l-8 2-4 9-10-25Z" fill="#f4f7fa" stroke="#111820" stroke-width="3" stroke-linejoin="round"/>
+</svg>
