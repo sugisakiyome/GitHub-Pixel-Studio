@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-lockup-dark.svg">
-    <img src="docs/media/logo-lockup.svg" width="640" alt="GitHub Pixel Studio — Make Your GitHub Contributions Art.">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-lockup-dark.svg">
+    <img src="assets/logo/logo-lockup-light.svg" width="640" alt="GitHub Pixel Studio — Make Your GitHub Contributions Art.">
   </picture>
 </p>
 
@@ -13,44 +13,46 @@
   <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
   <img src="https://img.shields.io/badge/workspace-0.1.0-3269b3" alt="workspace 0.1.0">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0--only-3da639" alt="AGPL-3.0-only license">
+  <img src="https://img.shields.io/badge/status-active%20development-3da639" alt="Active development">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">Quick start</a> · <a href="#publish">Publish</a> · <a href="#develop">Contribute</a></p>
 
 **Draw on your GitHub contribution calendar.** Each column is a week and each pixel is a date. Sketch in the browser, compare your design with your own contributions, then export a standalone Git repository for manual publication.
 
-![Layered PIXEL lettering between two hearts in the editor and live calendar](docs/media/editor.png)
+![Layered PIXEL lettering between two hearts in the editor and live calendar](assets/screenshots/editor.png)
 
 Try the [layered sample project](examples/pixel-hearts.json). Download the raw JSON file, choose **Open** in the editor and toggle the **Hearts** layer.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/draw.gif" alt="Draw on dates" width="100%">
+      <img src="assets/features/draw.gif" alt="Draw on dates" width="100%">
       <br><strong>Draw on dates</strong><br>Paint five contribution levels with a pencil, lines, shapes and fill. Inspect each date as you draw.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/image-dither.gif" alt="Convert an image" width="100%">
+      <img src="assets/features/image-import.gif" alt="Convert an image" width="100%">
       <br><strong>Convert an image</strong><br>Fit a PNG, JPEG or WebP to seven rows. Adjust tone, threshold and ordered or Floyd–Steinberg dithering.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/text-pattern.gif" alt="Set type and repeat patterns" width="100%">
+      <img src="assets/features/text-patterns.gif" alt="Set type and repeat patterns" width="100%">
       <br><strong>Set type and repeat patterns</strong><br>Set 5×7 Latin letters, digits and punctuation. Center a word or repeat one of eleven templates.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/layers.gif" alt="Edit in layers" width="100%">
+      <img src="assets/features/layers.gif" alt="Edit in layers" width="100%">
       <br><strong>Edit in layers</strong><br>Toggle, rename and reorder layers. Undo a stroke or an entire import in one step.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/save-restore.gif" alt="Resume a drawing" width="100%">
+      <img src="assets/features/save-restore.gif" alt="Resume a drawing" width="100%">
       <br><strong>Resume a drawing</strong><br>Return to an autosaved project in the same browser, or move layers between devices with JSON.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/github-plan.gif" alt="Review the commit plan" width="100%">
+      <img src="assets/features/github-plan.gif" alt="Review the commit plan" width="100%">
       <br><strong>Review the commit plan</strong><br>Compare the current graph, artwork and forecast. Inspect daily additions before export. This demo uses sample data.
     </td>
   </tr>
@@ -133,3 +135,14 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 ```
 
 [Architecture](docs/architecture.md) · [Test results and progress](docs/progress.md) · [Inspiration: GitGreen](https://github.com/aklo360/gitgreen)
+## Project status
+
+**Active development · workspace version 0.1.0 · no tagged GitHub release yet.** The editor, image/text/pattern generators, contribution planner and locally generated Git bundle are implemented and locally verified. GitHub Actions is configured; hosted CI runs remain dependent on the repository account billing limit.
+
+## License and contact
+
+Licensed under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**. See [LICENSE](LICENSE).
+
+- GitHub: [@sugisakiyome](https://github.com/sugisakiyome)
+- X: [@sugisaki_yome](https://x.com/sugisaki_yome)
+- Email: _Add a public contact address before publishing._
