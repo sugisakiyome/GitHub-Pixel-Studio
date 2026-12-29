@@ -74,8 +74,29 @@ pub enum ModelKind {
     Relative,
 }
 
+/// How a pixel's model count combines with the observed day.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BlendMode {
+    /// Reach the requested minimum without removing existing contributions.
+    #[default]
+    Target,
+    /// Treat the pixel count as an increment, including on saturated days.
+    Additive,
+}
+
+impl BlendMode {
+    pub fn additions(self, baseline: u32, pixel: u32) -> u32 {
+        match self {
+            Self::Target => pixel.saturating_sub(baseline),
+            Self::Additive => pixel,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanSettings {
+    #[serde(default)]
+    pub blend: BlendMode,
     pub model: ModelKind,
     pub fixed_thresholds: Thresholds,
     pub total_limit: u32,
@@ -85,6 +106,7 @@ pub struct PlanSettings {
 impl Default for PlanSettings {
     fn default() -> Self {
         Self {
+            blend: BlendMode::Target,
             model: ModelKind::Observed,
             fixed_thresholds: Thresholds::default(),
             total_limit: DEFAULT_TOTAL_LIMIT,
@@ -230,6 +252,7 @@ pub struct PlanDay {
     pub baseline_count: Option<u32>,
     pub observed_level: Option<Level>,
     pub target_level: Level,
+    /// Pixel count before blending, an increment in additive mode.
     pub target_count: u32,
     /// Number of additions requested by the model, even on an over-budget plan.
     pub add: u32,
@@ -301,8 +324,8 @@ fn plan_rows(
     target: &PixelArt,
     planned: Thresholds,
     forecast: Thresholds,
-    daily_limit: u32,
-) -> Vec<PlanDay> {
+    settings: PlanSettings,
+) -> Result<Vec<PlanDay>, PlanError> {
     let start = calendar.start().expect("validated dated calendar");
     let end = calendar.end().expect("validated dated calendar");
     let as_of = snapshot.data().fetched_at.date_naive();
@@ -319,19 +342,26 @@ fn plan_rows(
             let baseline_count = observation.map(|day| day.count);
             let observed_level = observation.map(|day| day.level);
             let add = baseline_count
-                .map(|count| target_count.saturating_sub(count))
+                .map(|count| settings.blend.additions(count, target_count))
                 .unwrap_or(0);
-            let projected_count = baseline_count.map(|count| count.max(target_count));
+            let projected_count = baseline_count
+                .map(|count| count.checked_add(add).ok_or(PlanError::Overflow))
+                .transpose()?;
             let projected_level = projected_count.map(|count| forecast.level(count));
+            // In additive mode an existing contribution is part of the desired result.
+            let expected = match settings.blend {
+                BlendMode::Target => target_level,
+                BlendMode::Additive => planned.level(projected_count.unwrap_or_default()),
+            };
             let outcome = match projected_level {
                 None if date > as_of => Outcome::Future,
                 None => Outcome::Missing,
-                Some(level) if (level as u8) > (target_level as u8) => Outcome::ExistingAbove,
-                Some(level) if (level as u8) < (target_level as u8) => Outcome::PredictionBelow,
+                Some(level) if (level as u8) > (expected as u8) => Outcome::ExistingAbove,
+                Some(level) if (level as u8) < (expected as u8) => Outcome::PredictionBelow,
                 Some(_) if add != 0 => Outcome::Planned,
                 Some(_) => Outcome::Matches,
             };
-            PlanDay {
+            Ok(PlanDay {
                 date,
                 baseline_count,
                 observed_level,
@@ -341,8 +371,8 @@ fn plan_rows(
                 projected_count,
                 projected_level,
                 outcome,
-                exceeds_daily_limit: add > daily_limit,
-            }
+                exceeds_daily_limit: add > settings.daily_limit,
+            })
         })
         .collect()
 }
@@ -402,14 +432,7 @@ pub fn build_plan(
     let (forecast, rows, converged) = {
         let mut pass = 0;
         loop {
-            let rows = plan_rows(
-                calendar,
-                snapshot,
-                target,
-                planned,
-                planned,
-                settings.daily_limit,
-            );
+            let rows = plan_rows(calendar, snapshot, target, planned, planned, settings)?;
             if settings.model != ModelKind::Relative || !calibration.fitted {
                 break (planned, rows, true);
             }
@@ -423,20 +446,19 @@ pub fn build_plan(
             if next == planned {
                 break (planned, rows, true);
             }
+            // Scale only the preview. Feeding the increased peak back into an
+            // increment would grow the requested commits on every pass.
+            if settings.blend == BlendMode::Additive {
+                let rows = plan_rows(calendar, snapshot, target, planned, next, settings)?;
+                break (next, rows, true);
+            }
             pass += 1;
             let total = rows.iter().map(|row| u64::from(row.add)).sum::<u64>();
             if pass >= RELATIVE_PASSES
                 || total > u64::from(settings.total_limit)
                 || rows.iter().any(|row| row.exceeds_daily_limit)
             {
-                let recalculated = plan_rows(
-                    calendar,
-                    snapshot,
-                    target,
-                    planned,
-                    next,
-                    settings.daily_limit,
-                );
+                let recalculated = plan_rows(calendar, snapshot, target, planned, next, settings)?;
                 break (next, recalculated, false);
             }
             planned = next;
@@ -540,6 +562,90 @@ mod tests {
             art.set(calendar.point_at(*date).unwrap(), *level);
         }
         art
+    }
+
+    #[test]
+    fn additive_keeps_blank_days_and_adds_full_pixels_on_saturated_days() {
+        let calendar = Calendar::new(Range::Year(2024)).unwrap();
+        let first = date(2024, 1, 1);
+        let second = date(2024, 1, 2);
+        let third = date(2024, 1, 3);
+        let snap = snapshot(
+            &calendar,
+            date(2024, 12, 31),
+            &[
+                (first, 3, Level::Medium),
+                (second, 10, Level::Max),
+                (third, 3, Level::Medium),
+            ],
+            None,
+        );
+        let art = project(&calendar, &[(first, Level::High), (second, Level::Low)]);
+        let mut settings = PlanSettings {
+            model: ModelKind::Fixed,
+            ..Default::default()
+        };
+        let fill = build_plan(&calendar, &art, &snap, settings).unwrap();
+        assert_eq!(fill.summary.requested_commits, 3);
+        assert_eq!(fill.summary.existing_above_target, 2);
+        settings.blend = BlendMode::Additive;
+        let add = build_plan(&calendar, &art, &snap, settings).unwrap();
+        assert_eq!(add.summary.requested_commits, 7);
+        assert_eq!(add.summary.existing_above_target, 0);
+        assert_eq!(add.summary.matching_days, 366);
+        for (day, (increment, after)) in add.days.iter().zip([(6, 9), (1, 11), (0, 3)]) {
+            assert_eq!((day.add, day.projected_count), (increment, Some(after)));
+        }
+        settings.daily_limit = 5;
+        settings.total_limit = 6;
+        let limited = build_plan(&calendar, &art, &snap, settings).unwrap();
+        assert_eq!(limited.summary.daily_limit_violations, 1);
+        assert!(limited.summary.total_limit_exceeded);
+        assert!(!limited.summary.within_generation_limits);
+    }
+
+    #[test]
+    fn relative_overlay_scales_colors_once_and_blocks_future_pixels() {
+        let calendar = Calendar::new(Range::Year(2024)).unwrap();
+        let first = date(2024, 1, 1);
+        let snap = snapshot(&calendar, first, &[(first, 10, Level::Max)], None);
+        let art = project(
+            &calendar,
+            &[(first, Level::Max), (date(2024, 1, 2), Level::Low)],
+        );
+        let settings = PlanSettings {
+            blend: BlendMode::Additive,
+            model: ModelKind::Relative,
+            ..Default::default()
+        };
+        let plan = build_plan(&calendar, &art, &snap, settings).unwrap();
+        assert_eq!(
+            plan.days[0].add,
+            plan.calibration.thresholds.target_count(Level::Max)
+        );
+        assert!(plan.predicted_thresholds.minimums()[3] > plan.planned_thresholds.minimums()[3]);
+        assert!(plan.summary.model_converged);
+        assert_eq!(plan.days[1].add, 0);
+        assert_eq!(plan.summary.future_targets, 1);
+        assert!(!plan.summary.within_generation_limits);
+    }
+
+    #[test]
+    fn additive_rejects_overflow() {
+        let calendar = Calendar::new(Range::Year(2024)).unwrap();
+        let first = date(2024, 1, 1);
+        let snap = snapshot(&calendar, first, &[(first, 1, Level::Low)], None);
+        let art = project(&calendar, &[(first, Level::Max)]);
+        let settings = PlanSettings {
+            blend: BlendMode::Additive,
+            model: ModelKind::Fixed,
+            fixed_thresholds: Thresholds::try_from([1, 2, 3, u32::MAX]).unwrap(),
+            ..Default::default()
+        };
+        assert_eq!(
+            build_plan(&calendar, &art, &snap, settings),
+            Err(PlanError::Overflow)
+        );
     }
 
     #[test]

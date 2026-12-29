@@ -7,8 +7,8 @@ use contribution_core::{
     Calendar,
     github::{ApiError, ContributionSnapshot},
     planner::{
-        CommitPlan, DEFAULT_DAILY_LIMIT, DEFAULT_TOTAL_LIMIT, MAX_DAILY_LIMIT, MAX_TOTAL_LIMIT,
-        ModelKind, Outcome, PlanSettings, Thresholds, build_plan,
+        BlendMode, CommitPlan, DEFAULT_DAILY_LIMIT, DEFAULT_TOTAL_LIMIT, MAX_DAILY_LIMIT,
+        MAX_TOTAL_LIMIT, ModelKind, Outcome, PlanSettings, Thresholds, build_plan,
     },
 };
 use gloo_net::http::Request;
@@ -116,6 +116,7 @@ pub struct Integration {
     error: RwSignal<String>,
     request_id: RwSignal<u64>,
     model: RwSignal<ModelKind>,
+    blend: RwSignal<BlendMode>,
     fixed: RwSignal<[u32; 4]>,
     total: RwSignal<u32>,
     daily: RwSignal<u32>,
@@ -139,6 +140,7 @@ impl Integration {
             error: RwSignal::new(String::new()),
             request_id: RwSignal::new(0),
             model: RwSignal::new(ModelKind::Observed),
+            blend: RwSignal::new(BlendMode::default()),
             fixed: RwSignal::new(Thresholds::default().minimums()),
             total: RwSignal::new(DEFAULT_TOTAL_LIMIT),
             daily: RwSignal::new(DEFAULT_DAILY_LIMIT),
@@ -355,6 +357,7 @@ impl Integration {
             Thresholds::default()
         };
         Ok(PlanSettings {
+            blend: self.blend.get(),
             model,
             fixed_thresholds,
             total_limit: self.total.get(),
@@ -613,6 +616,16 @@ fn PlanControls(
     view! {
         <section class="integration-section">
             <h3><T text="Planning model"/></h3>
+            <label class="generator-field"><T text="Contribution mode"/>
+                <select id="contribution-blend" prop:value=move||if state.blend.get()==BlendMode::Additive{"add"}else{"target"}
+                    on:change=move|ev|state.blend.set(if event_target_value(&ev)=="add"{BlendMode::Additive}else{BlendMode::Target})>
+                    <option value="target"><T text="Match target (fill gaps)"/></option>
+                    <option value="add"><T text="Add to existing"/></option>
+                </select>
+            </label>
+            <p class="generator-note">{move||tr(language.get(), if state.blend.get()==BlendMode::Target{
+                "Add only the shortfall. Darker days stay dark."
+            }else{"Add the full pixel count, even on dark days. Blank pixels add nothing."})}</p>
             <label class="generator-field"><T text="Count estimation"/>
                 <select aria-label=move || tr(language.get(), "Contribution count model") prop:value=move||match state.model.get(){ModelKind::Fixed=>"fixed",ModelKind::Observed=>"observed",ModelKind::Relative=>"relative"}
                     on:change=move|event|state.model.set(match event_target_value(&event).as_str(){"fixed"=>ModelKind::Fixed,"relative"=>ModelKind::Relative,_=>ModelKind::Observed})>
@@ -854,7 +867,7 @@ fn PlanTable(state: Integration, plan: Memo<Result<Option<CommitPlan>, String>>)
                     if rows.is_empty(){return view!{<div class="plan-table-empty"><T text="No additions or conflicts for this design under the selected model."/></div>}.into_any()}
                     view!{
                         <div class="plan-table-scroll"><table class="plan-table">
-                            <thead><tr><th><T text="Date"/></th><th><T text="Current"/></th><th><T text="Target"/></th><th><T text="Add"/></th><th><T text="Estimated"/></th><th><T text="Status"/></th></tr></thead>
+                            <thead><tr><th><T text="Date"/></th><th><T text="Current"/></th><th>{move||tr(language.get(),if state.blend.get()==BlendMode::Additive{"Artwork"}else{"Target"})}</th><th><T text="Add"/></th><th><T text="Estimated"/></th><th><T text="Status"/></th></tr></thead>
                             <tbody>{rows.into_iter().map(|row|{
                                 let current=row.baseline_count.map(|count|format!("{count} · L{}",row.observed_level.unwrap_or_default() as u8)).unwrap_or_else(||"—".into());
                                 let projected=row.projected_count.map(|count|format!("{count} · L{}",row.projected_level.unwrap_or_default() as u8)).unwrap_or_else(||"—".into());
@@ -983,6 +996,11 @@ fn RepositoryExport(
     };
     Effect::new(move |_| {
         let current = request.get();
+        if !generation_id.get_untracked().is_empty() {
+            generation_id.set(String::new());
+            push_confirmed.set(false);
+            status.set("Plan changed. Generate the history again.".into());
+        }
         if !state.open.get() || approved.get_untracked() != current {
             approved.set(None);
         }
@@ -1025,6 +1043,10 @@ fn RepositoryExport(
                             #[derive(Deserialize)]
                             struct Prepared { generation_id: String, commits: u64, login: String }
                             let prepared=response.json::<Prepared>().await.map_err(|_|tr(language.get_untracked(),"Could not read the generated history."))?;
+                            if request.get_untracked().as_ref()!=Some(&payload) {
+                                return Err(tr(language.get_untracked(),"Plan changed. Generate the history again."));
+                            }
+                            push_confirmed.set(false);
                             generation_id.set(prepared.generation_id);
                             generated_commits.set(prepared.commits);
                             owner.set(prepared.login);

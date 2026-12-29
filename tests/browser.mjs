@@ -154,6 +154,17 @@ async function exercise({ send, evaluate }) {
       assert(await disabled(), 'Filling in author fields must not approve the plan');
       await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
       assert.equal(await disabled(), false);
+      for (const mode of ['add', 'target']) {
+        await evaluate(`{
+          const select = document.querySelector('#contribution-blend');
+          select.value = '${mode}';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }`);
+        await waitFor(disabled, 'changing contribution mode revokes approval');
+        assert.equal(await evaluate("document.querySelector('.plan-table th:nth-child(3)').textContent"), mode === 'add' ? 'Artwork' : 'Target');
+      }
+      await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
+      assert.equal(await disabled(), false);
     } else {
       assert.equal(generationRequests, 0, 'Reviewing a plan must never start generation');
       const downloads = join(profile, 'downloads');

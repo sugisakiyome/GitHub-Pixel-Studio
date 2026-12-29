@@ -1385,6 +1385,66 @@ pub fn tr(language: Language, key: &str) -> String {
         (Language::Russian, "The backend returned a different calendar range.") => {
             "Сервер вернул другой диапазон календаря."
         }
+        (Language::Chinese, "Contribution mode") => "贡献合成方式",
+        (Language::Japanese, "Contribution mode") => "合成方法",
+        (Language::French, "Contribution mode") => "Mode de combinaison",
+        (Language::Russian, "Contribution mode") => "Режим совмещения",
+        (Language::Chinese, "Match target (fill gaps)") => "覆盖（补齐目标）",
+        (Language::Japanese, "Match target (fill gaps)") => "目標まで補う",
+        (Language::French, "Match target (fill gaps)") => "Compléter jusqu’à la cible",
+        (Language::Russian, "Match target (fill gaps)") => "Дополнить до цели",
+        (Language::Chinese, "Add to existing") => "叠加到原有贡献",
+        (Language::Japanese, "Add to existing") => "既存の貢献に加算",
+        (Language::French, "Add to existing") => "Ajouter aux contributions",
+        (Language::Russian, "Add to existing") => "Добавить к текущим",
+        (Language::Chinese, "Add only the shortfall. Darker days stay dark.") => {
+            "只补差额。已有贡献较多的格子不会变浅。"
+        }
+        (Language::Japanese, "Add only the shortfall. Darker days stay dark.") => {
+            "不足分のみ追加します。濃いマスは薄くなりません。"
+        }
+        (Language::French, "Add only the shortfall. Darker days stay dark.") => {
+            "Seul le manque est ajouté. Les cases plus foncées le restent."
+        }
+        (Language::Russian, "Add only the shortfall. Darker days stay dark.") => {
+            "Только недостающее количество. Тёмные клетки не станут светлее."
+        }
+        (
+            Language::Chinese,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => "按每个像素的完整数量新增，即使原格已很深。空白格不新增。",
+        (
+            Language::Japanese,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => "濃い日にもピクセルの全件数を追加します。空白は追加なし。",
+        (
+            Language::French,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => {
+            "Ajoute la valeur entière du pixel, même aux cases foncées. Une case vide ne change rien."
+        }
+        (
+            Language::Russian,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => {
+            "Добавляется полное значение пикселя даже для тёмных клеток. Пустые ничего не добавляют."
+        }
+        (Language::Chinese, "Plan changed. Generate the history again.") => {
+            "计划已变更，请重新生成历史。"
+        }
+        (Language::Japanese, "Plan changed. Generate the history again.") => {
+            "計画が変わりました。履歴を再生成してください。"
+        }
+        (Language::French, "Plan changed. Generate the history again.") => {
+            "Plan modifié. Régénérez l’historique."
+        }
+        (Language::Russian, "Plan changed. Generate the history again.") => {
+            "План изменён. Создайте историю заново."
+        }
+        (Language::Chinese, "Artwork") => "图案",
+        (Language::Japanese, "Artwork") => "図案",
+        (Language::French, "Artwork") => "Dessin",
+        (Language::Russian, "Artwork") => "Рисунок",
         (Language::Chinese, "Planning model") => "计划模型",
         (Language::Japanese, "Planning model") => "計画モデル",
         (Language::French, "Planning model") => "Modèle de planification",
@@ -1944,7 +2004,7 @@ pub fn tr(language: Language, key: &str) -> String {
         (Language::French, "commits per day") => "commits par jour",
         (Language::Russian, "commits per day") => "коммитов в день",
         (Language::Chinese, "painted dates are after the snapshot date.") => {
-            "个绘制日期晚于快照日期。"
+            "个格子画在快照日期之后。请擦除这些格子，或等日期到来后刷新贡献。"
         }
         (Language::Japanese, "painted dates are after the snapshot date.") => {
             "件の日付がスナップショット日より後です。"
@@ -2002,7 +2062,7 @@ pub fn tr(language: Language, key: &str) -> String {
         (
             Language::Chinese,
             "dates exceed their desired level under this model. Existing contributions cannot be removed by additions.",
-        ) => "个日期在此模型下已超过目标等级。新增提交无法移除已有贡献。",
+        ) => "天的原有颜色预计比图案更深。补齐模式会保留这些天的贡献，不再新增提交。",
         (
             Language::Japanese,
             "dates exceed their desired level under this model. Existing contributions cannot be removed by additions.",
