@@ -575,6 +575,52 @@ mod tests {
         )
     }
 
+    /// The fixture replaces only the authenticated calendar fetch. Use the
+    /// production export handler and a real Git executable for the download.
+    #[tokio::test]
+    #[ignore = "requires a Trunk release build, Node and Chrome"]
+    async fn browser_export() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let dist = root.join("frontend/dist");
+        assert!(
+            dist.join("index.html").is_file(),
+            "Build frontend/dist first"
+        );
+        let (cached, _) = generation_fixture();
+        let snapshot = cached.snapshot.clone();
+        let state = AppState::new(Some("test-only".into())).unwrap();
+        *state.0.cache.lock().await = Some(cached);
+        let app = Router::new()
+            .route(
+                "/api/github/calendar",
+                get(move |Query(request): Query<CalendarRequest>| async move {
+                    assert_eq!(request.start, snapshot.data().start);
+                    assert_eq!(request.end, snapshot.data().end);
+                    Json(snapshot)
+                }),
+            )
+            .route("/api/git/generate", post(generate))
+            .route_layer(middleware::from_fn(local_only))
+            .with_state(state)
+            .fallback_service(ServeDir::new(dist));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let result = tokio::task::spawn_blocking(move || {
+            Command::new("node")
+                .arg(root.join("tests/browser.mjs"))
+                .arg(format!("http://{address}"))
+                .env_remove("GH_TOKEN")
+                .env_remove("GITHUB_TOKEN")
+                .status()
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        server.abort();
+        assert!(result.success(), "Browser export test failed: {result}");
+    }
+
     #[test]
     fn verifies_complete_plan_against_server_snapshot() {
         let (cached, mut request) = generation_fixture();

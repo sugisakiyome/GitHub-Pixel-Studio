@@ -1,87 +1,100 @@
-# GitHub Pixel Studio
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-lockup-dark.svg">
+    <img src="docs/media/logo-lockup.svg" width="640" alt="GitHub Pixel Studio — Make Your GitHub Contributions Art.">
+  </picture>
+</p>
 
-**Make Your GitHub Contributions Art.**
+<p align="center">
+  <a href="https://github.com/sugisakiyome/GitHub-Pixel-Studio/actions/workflows/ci.yml"><img src="https://github.com/sugisakiyome/GitHub-Pixel-Studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Rust-stable-ce6b37?logo=rust&amp;logoColor=white" alt="Rust stable">
+  <img src="https://img.shields.io/badge/WebAssembly-wasm32-654ff0?logo=webassembly&amp;logoColor=white" alt="WebAssembly wasm32">
+  <img src="https://img.shields.io/badge/Leptos-0.8-e05238" alt="Leptos 0.8">
+  <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
+  <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
+  <img src="https://img.shields.io/badge/workspace-0.1.0-3269b3" alt="workspace 0.1.0">
+</p>
 
-A client-side Rust/WASM pixel editor for GitHub contribution calendars.
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">Quick start</a> · <a href="#publish">Publish</a> · <a href="#develop">Contribute</a></p>
 
-## Editor and generators
+**Draw on your GitHub contribution calendar.** Each column is a week and each pixel is a date. Sketch in the browser, compare your design with your own contributions, then export a standalone Git repository for manual publication.
 
-The editor supports:
+![Layered PIXEL lettering between two hearts in the editor and live calendar](docs/media/editor.png)
 
-- Pencil, eraser, four-connected fill, color picker, line, rectangle, ellipse and pan.
-- Five contribution intensity levels, stroke-level undo/redo, clear, zoom and fit.
-- Mouse and touch drawing, two-finger zoom and pan.
-- Current or selected calendar year, last 52 weeks and a date-free simulation.
-- Transparent layers with selection, visibility, naming, reordering and deletion.
-- A synchronized contribution preview, date/level inspection, automatic local saving, and versioned JSON import/export.
-- Local PNG, JPEG and WebP import with nearest-neighbor resizing, grayscale conversion, adjustable fit, scale, brightness, contrast and five-level color mapping.
-- Nearest-level quantization, Floyd–Steinberg, ordered Bayer 4×4 dithering and configurable binary threshold.
-- Original 5×7 bitmap text with uppercase, lowercase, numerals and common symbols, spacing and full-week alignment.
-- Eleven original templates covering symbols, flowers, faces, animals, characters and geometric patterns, including repeatable motifs.
+Try the [layered sample project](examples/pixel-hearts.json). Download the raw JSON file, choose **Open** in the editor and toggle the **Hearts** layer.
 
-Editing and storage run in the browser. The preview displays the designed contribution levels. GitHub integration uses a loopback-only Axum service with a server-side credential. The service can also generate a verified, standalone Git repository bundle from an approved commit plan.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/draw.gif" alt="Draw on dates" width="100%">
+      <br><strong>Draw on dates</strong><br>Paint five contribution levels with a pencil, lines, shapes and fill. Inspect each date as you draw.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/image-dither.gif" alt="Convert an image" width="100%">
+      <br><strong>Convert an image</strong><br>Fit a PNG, JPEG or WebP to seven rows. Adjust tone, threshold and ordered or Floyd–Steinberg dithering.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/text-pattern.gif" alt="Set type and repeat patterns" width="100%">
+      <br><strong>Set type and repeat patterns</strong><br>Set 5×7 Latin letters, digits and punctuation. Center a word or repeat one of eleven templates.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/layers.gif" alt="Edit in layers" width="100%">
+      <br><strong>Edit in layers</strong><br>Toggle, rename and reorder layers. Undo a stroke or an entire import in one step.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/media/save-restore.gif" alt="Resume a drawing" width="100%">
+      <br><strong>Resume a drawing</strong><br>Return to an autosaved project in the same browser, or move layers between devices with JSON.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/media/github-plan.gif" alt="Review the commit plan" width="100%">
+      <br><strong>Review the commit plan</strong><br>Compare the current graph, artwork and forecast. Inspect daily additions before export. This demo uses sample data.
+    </td>
+  </tr>
+</table>
 
-## Run locally
+<a id="start"></a>
 
-Install stable Rust, the WebAssembly target and Trunk.
+## Quick start
+
+Install stable Rust with [rustup](https://rustup.rs/) and Git. Run these commands from a terminal.
 
 ```sh
+git clone https://github.com/sugisakiyome/GitHub-Pixel-Studio.git
+cd GitHub-Pixel-Studio
 rustup target add wasm32-unknown-unknown
-cargo install trunk --locked
+cargo install trunk --version 0.22.3 --locked
 cd frontend
 trunk serve
 ```
 
-Open the local URL provided by Trunk. Create artwork directly on the grid and use **Export project** to download a portable JSON document.
+Open the URL printed by Trunk. Drawing, image processing and project storage run in the browser. Choose a year, the latest 364 days or an undated simulation. A partial week can add a column at either end.
 
-Use **Image**, **Text** or **Patterns** in the top toolbar to open a generator. Adjust settings and review both the generated layer and the expected combined canvas. **Add as layer** inserts a new editable top layer in one undoable operation. Empty levels can be transparent or explicitly clear the underlying contribution intensity.
+Use **Image**, **Text** or **Patterns**, then **Add as layer**. Image limits are 10 MiB per file, 8192 pixels per side and 16,777,216 pixels total. Project files preserve layers and levels. Original images stay on your device.
 
-Image decoding happens in the browser and is limited to 10 MiB per file, 16,777,216 decoded pixels and 8192 pixels on either axis. Transparent source pixels, padding and unavailable dates are empty. Project JSON stores generated levels and layers rather than the original image file.
+<a id="publish"></a>
 
-To produce a static release bundle, run `trunk build --release` in `frontend`.
+## From artwork to GitHub
 
-## Keyboard shortcuts
-
-| Action | Key |
-|---|---|
-| Pencil / Eraser / Fill / Picker | P / E / F / I |
-| Line / Rectangle / Circle / Pan | L / R / C / H |
-| Contribution level | 0–4 |
-| Undo / Redo | Ctrl or Cmd + Z / Shift + Z |
-| Save locally | Ctrl or Cmd + S |
-| Pan temporarily | Space + drag |
-| Zoom | Mouse wheel |
-| Cancel stroke | Escape |
-
-## Development
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-cargo build -p github-pixel-studio --target wasm32-unknown-unknown --release --locked
-```
-
-- [Architecture and roadmap](docs/architecture.md)
-- [Development progress and verification](docs/progress.md)
-
-## GitHub contribution planning
+Use **Export project** before changing ports. Browser storage is scoped to the current origin. Stop Trunk and run the following from the repository root with an authenticated [GitHub CLI](https://cli.github.com/).
 
 ```sh
 gh auth status
 cd frontend
-trunk build --release
+trunk build --release --locked
 cd ..
-cargo run -p pixel-studio-backend -- --use-gh
+cargo run -p pixel-studio-backend --locked -- --use-gh
 ```
 
-Open http://127.0.0.1:8090 and select GitHub, then Fetch contributions. Alternatively configure GITHUB_TOKEN before starting the backend. Credentials stay server-side; generated plans contain no token. Observed, fixed and relative models are estimates. The planner reports budget violations, missing observations and future dates before Git history generation.
+Open [the local studio](http://127.0.0.1:8090) and import your drawing. The loopback service can also read `GITHUB_TOKEN` or `GH_TOKEN` from its environment. Credentials stay in the backend.
 
-## Publish your artwork
-
-Install Git and start the backend using the instructions above. Select a dated canvas, fetch your contributions, choose a count model, and review the estimated result and daily commit plan. In the repository export section, enter your Git author name and an email associated with your GitHub account (including your account's exact GitHub-provided noreply address, if preferred). Choose your local commit hour, UTC offset, and message. Confirm the details and download the verified bundle. The backend rebuilds the plan using its authenticated snapshot and refuses stale, modified, empty or over-budget plans.
-
-Create a new, empty GitHub repository under your account. Inspect the downloaded history locally and manually push it to the new repository's default branch:
+1. **Fetch contributions** for a dated canvas in the GitHub panel. Compare actual, target and forecast grids. Choose observed, fixed or relative thresholds.
+2. **Review the dates.** The planner adds only positive differences. Defaults allow 100 commits per day and 5,000 total. Hard limits are 1,000 per day and 20,000 total. Refresh snapshots older than 15 minutes.
+3. **Confirm local generation.** Enter your Git name, an email linked to your GitHub account, the commit message, local hour and UTC offset in minutes. Review the plan and download the verified bundle. Author information is included in the history.
+4. **Publish manually.** Create an empty standalone repository under your account. Inspect the local clone, replace the URL below and push only when ready. Use `main` as its default branch.
 
 ```sh
 git clone pixel-studio-artwork.bundle pixel-artwork
@@ -91,4 +104,32 @@ git remote set-url origin https://github.com/YOU/NEW-REPO.git
 git push -u origin main
 ```
 
-The clone contains the planned linear `main` history. GitHub may take time to recognize contributions. The count model estimates the displayed colors, and existing contributions cannot be reduced through additional commits. Account email association, repository eligibility, the default branch and profile contribution settings also affect the native graph. See [GitHub's profile contribution rules](https://docs.github.com/en/account-and-profile/concepts/contributions-on-your-profile). The application never automatically pushes repository history.
+Existing contributions remain visible. GitHub determines which commits count and how the calendar is shaded, so the preview is an estimate. Allow time for the profile to refresh. [GitHub contribution rules](https://docs.github.com/en/account-and-profile/concepts/contributions-on-your-profile)
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Pencil / Eraser / Fill / Picker | P / E / F / I |
+| Line / Rectangle / Circle / Pan | L / R / C / H |
+| Intensity | 0–4 |
+| Undo / Redo | Ctrl or Cmd + Z / Ctrl or Cmd + Shift + Z |
+| Save locally | Ctrl or Cmd + S |
+| Pan / Zoom / Cancel stroke | Space + drag / Wheel / Esc |
+
+<a id="develop"></a>
+
+## Contributing
+
+The Leptos editor renders SVG in WebAssembly. Rust crates handle artwork, image conversion, calendar planning and native Git generation. Axum serves the release build and reads the signed-in viewer’s calendar.
+
+Include a regression test with behavior changes and screenshots with UI changes. Use sample accounts and local Git bundles in tests. Run the checks below from the repository root after building the release editor. The browser test requires Node 22.4+ and Chrome. Set `CHROME_BIN` to your browser executable if needed.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapture
+```
+
+[Architecture](docs/architecture.md) · [Test results and progress](docs/progress.md) · [Inspiration: GitGreen](https://github.com/aklo360/gitgreen)

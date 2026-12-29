@@ -1,49 +1,15 @@
-// Run with Node 22+ after building frontend/dist with Trunk.
+// Launched by the backend's browser_export test with an isolated loopback server.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const dist = fileURLToPath(new URL('../frontend/dist/', import.meta.url));
-const types = {
-  '.html': 'text/html', '.wasm': 'application/wasm', '.js': 'text/javascript',
-  '.css': 'text/css', '.svg': 'image/svg+xml',
-};
-const assets = new Map();
-for (const name of await readdir(dist)) {
-  const type = types[extname(name)];
-  if (type) assets.set('/' + name, { type, body: await readFile(join(dist, name)) });
-}
-assert(assets.has('/index.html'), 'Build frontend/dist before running browser tests');
-// Empty leap year, isolated from the developer's account and local Git service.
-const calendar = {
-  profile: { id: 'fixture', login: 'studio-test', name: null, url: '', avatar_url: '' },
-  start: '2028-01-01', end: '2028-12-31', queried_through: '2028-12-31',
-  fetched_at: '2029-01-01T00:00:00Z', reported_total: 0, rate_limit: null,
-  days: Array.from({ length: 366 }, (_, index) => {
-    const day = new Date(Date.UTC(2028, 0, index + 1));
-    return { date: day.toISOString().slice(0, 10), weekday: day.getUTCDay(),
-      count: 0, level: 0, color: '#161b22' };
-  }),
-};
-let generationRequests = 0;
-const server = createServer((req, res) => {
-  if (req.url.startsWith('/api/github/calendar?')) {
-    return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(calendar));
-  }
-  if (req.url === '/api/git/generate') generationRequests++;
-  const asset = assets.get(req.url === '/' ? '/index.html' : req.url);
-  if (!asset) return res.writeHead(404).end();
-  res.writeHead(200, { 'Content-Type': asset.type }).end(asset.body);
-});
-server.listen(0, '127.0.0.1');
-await once(server, 'listening');
-const url = 'http://127.0.0.1:' + server.address().port;
+const url = process.argv[2];
+assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(url), 'Run the browser_export Cargo test');
 const profile = await mkdtemp(join(tmpdir(), 'pixel-browser-'));
 const chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
   '--headless', '--disable-background-networking', '--no-first-run',
@@ -116,6 +82,11 @@ async function exercise({ send, evaluate }) {
   assert.equal(empty.length, 366);
   assert(empty.every(value => value === 0));
   assert.equal(await evaluate("document.querySelectorAll('#editor-canvas [data-valid]').length"), 54 * 7);
+  await evaluate(`{
+    const year = document.querySelector('.year-input');
+    year.value = '2024';
+    year.dispatchEvent(new Event('change', { bubbles: true }));
+  }`);
   const point = await evaluate(`(() => {
     const rect = document.querySelector('#editor-canvas [data-x="24"][data-y="3"]').getBoundingClientRect();
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -148,6 +119,14 @@ async function exercise({ send, evaluate }) {
   await send('Page.reload');
   await waitFor(() => evaluate("!window.previousPage && !!document.querySelector('#editor-canvas [data-valid]')"), 'restored canvas');
   assert.deepEqual(await levels('editor-canvas'), painted);
+  let generationRequests = 0;
+  session.socket.addEventListener('message', event => {
+    const { method, params } = JSON.parse(event.data);
+    if (method === 'Network.requestWillBeSent' && params.request.url === url + '/api/git/generate') {
+      generationRequests++;
+    }
+  });
+  await send('Network.enable');
   for (let i = 0; i < 2; i++) {
     await evaluate("document.querySelector('.github-launch').click()");
     await waitFor(() => evaluate("!!document.querySelector('#github-dialog[open] .integration-graphs')"), 'contribution graphs');
@@ -170,17 +149,46 @@ async function exercise({ send, evaluate }) {
       assert(await disabled(), 'Filling in author fields must not approve the plan');
       await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
       assert.equal(await disabled(), false);
+    } else {
+      assert.equal(generationRequests, 0, 'Reviewing a plan must never start generation');
+      const downloads = join(profile, 'downloads');
+      await mkdir(downloads);
+      await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+      await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
+      await evaluate("document.querySelector('#repository-export > button').click()");
+      const name = 'pixel-studio-artwork.bundle';
+      await waitFor(async () => (await readdir(downloads)).includes(name), 'verified bundle download');
+      assert.equal(generationRequests, 1);
+      assert(await disabled(), 'A download consumes the approval');
+      const git = (...args) => execFileSync('git', args, { cwd: downloads, encoding: 'utf8' }).trim();
+      git('clone', '--quiet', '--template=', name, 'artwork');
+      assert.equal(git('-C', 'artwork', 'branch', '--show-current'), 'main');
+      const log = git('-C', 'artwork', 'log', '--reverse', '--format=%ae|%aI').split(/\r?\n/);
+      assert.equal(log.length, 10);
+      for (const [index, line] of log.entries()) {
+        // Git versions differ in how they spell a zero UTC offset.
+        assert.equal(line.replace(/\+00:00$/, 'Z'), 'test@example.invalid|2024-06-19T12:00:0' + index + 'Z');
+      }
     }
     await evaluate("document.querySelector('.github-header-actions button').click()");
     await waitFor(() => evaluate("!document.querySelector('.integration-graphs')"), 'release hidden graphs');
   }
-  assert.equal(generationRequests, 0, 'Reviewing the plan must never start generation');
   for (const width of [320, 390, 768, 1024]) {
     await viewport(width, 844);
     assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Overflow at ' + width);
     assert.deepEqual(await levels('contribution-preview'), painted);
   }
-  console.log('Passed WASM startup, leap-year mask, pencil, live preview, undo/redo, text layers, reload and mobile checks');
+  const sample = fileURLToPath(new URL('../examples/pixel-hearts.json', import.meta.url));
+  const { root } = await send('DOM.getDocument');
+  const { nodeId } = await send('DOM.querySelector', {
+    nodeId: root.nodeId, selector: '.import-button input[type=file]',
+  });
+  await send('DOM.setFileInputFiles', { nodeId, files: [sample] });
+  await waitFor(async () => (await levels('editor-canvas')).filter(Boolean).length === 126, 'README project import');
+  assert.deepEqual(await levels('editor-canvas'), await levels('contribution-preview'));
+  await evaluate("document.querySelector('.layer-row.active .visibility-button').click()");
+  assert.equal((await levels('editor-canvas')).filter(Boolean).length, 72);
+  console.log('Passed editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
 }
 
 let session;
@@ -190,7 +198,6 @@ try {
   await exercise(session);
 } finally {
   session?.socket.close();
-  server.close();
   if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
     const closed = once(chrome, 'close');
     chrome.kill();

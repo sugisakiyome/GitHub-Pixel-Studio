@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 168" role="img" aria-labelledby="title desc">
+  <title id="title">GitHub Pixel Studio logo</title>
+  <desc id="desc">Pixel canvas mark next to the GitHub Pixel Studio name and Make Your GitHub Contributions Art tagline.</desc>
+  <rect x="6" y="6" width="156" height="156" rx="32" fill="#111820"/>
+  <path d="M37 35h94v98H37z" fill="#18232d" stroke="#607080" stroke-width="4"/>
+  <g fill="#263541">
+    <rect x="51" y="49" width="13" height="13" rx="2"/><rect x="70" y="49" width="13" height="13" rx="2"/><rect x="89" y="49" width="13" height="13" rx="2"/><rect x="108" y="49" width="13" height="13" rx="2"/>
+    <rect x="51" y="68" width="13" height="13" rx="2"/><rect x="70" y="68" width="13" height="13" rx="2"/><rect x="89" y="68" width="13" height="13" rx="2"/><rect x="108" y="68" width="13" height="13" rx="2"/>
+    <rect x="51" y="87" width="13" height="13" rx="2"/><rect x="70" y="87" width="13" height="13" rx="2"/><rect x="89" y="87" width="13" height="13" rx="2"/><rect x="108" y="87" width="13" height="13" rx="2"/>
+    <rect x="51" y="106" width="13" height="13" rx="2"/><rect x="70" y="106" width="13" height="13" rx="2"/><rect x="89" y="106" width="13" height="13" rx="2"/><rect x="108" y="106" width="13" height="13" rx="2"/>
+  </g>
+  <g fill="#39d353"><rect x="51" y="106" width="13" height="13" rx="2"/><rect x="70" y="87" width="13" height="13" rx="2"/><rect x="89" y="68" width="13" height="13" rx="2"/><rect x="108" y="49" width="13" height="13" rx="2"/></g>
+  <path d="m98 96 31 30-12 2-5 13-14-36Z" fill="#f4f7fa" stroke="#111820" stroke-width="4" stroke-linejoin="round"/>
+  <text x="190" y="79" fill="#f4f7fa" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="46" font-weight="750" letter-spacing="-1.4">GitHub Pixel Studio</text>
+  <text x="192" y="119" fill="#aab6c2" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="500">Make Your GitHub Contributions Art.</text>
+</svg>

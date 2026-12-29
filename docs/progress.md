@@ -82,6 +82,16 @@ The app now uses the studio mark in its header and favicon. The GitHub panel sha
 
 ### Repeatable browser checks
 
-Build the release editor with `trunk build --release --locked` from `frontend`. From the repository root run `node tests/browser.mjs` with Node 22.4+ and Chrome installed. Set `CHROME_BIN` to the executable path if the command is different from `google-chrome`. The test serves the built files on an ephemeral loopback port, uses a disposable browser profile and supplies a deterministic empty leap-year calendar. It exercises a real mouse stroke, matching preview, undo/redo, text layer insertion, reload, planning, approval invalidation and mobile widths. No GitHub credentials are required.
+Build the release editor with `trunk build --release --locked` from `frontend`. Install Node 22.4+, Git and Chrome. Set `CHROME_BIN` to the executable path if the command differs from `google-chrome`. From the repository root run
+
+```sh
+cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapture
+```
+
+The test serves the built files on an ephemeral loopback port, uses a disposable browser profile and supplies an empty 2024 calendar. It exercises a real mouse stroke, matching preview, undo/redo, text layer insertion, reload, planning, approval invalidation and mobile widths. The browser submits the confirmed plan to the production Axum export handler. The test clones its download and checks the branch, email and timestamps of all ten commits. No GitHub credentials are required.
 
 The Windows and Ubuntu GitHub Actions jobs for `c8dbf99` were blocked before startup by the account billing or spending limit. The browser step is configured for Linux. Local checks and hosted CI results are tracked separately.
+
+### Project presentation
+
+The English and Simplified Chinese guides share a light/dark logo, a screenshot of the editable example and six recordings of the release build. The planning recording uses a sample calendar. The browser test imports `examples/pixel-hearts.json` and checks that hiding the Hearts layer reduces the visible artwork from 126 to 72 dates. Both guides passed local link, anchor and media checks.
