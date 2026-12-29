@@ -204,7 +204,7 @@ impl Studio {
             });
         self.status.set(match result {
             Ok(()) => tr(self.language.get_untracked(), "Saved locally"),
-            Err(error) => error,
+            Err(error) => tr(self.language.get_untracked(), &error),
         });
     }
 
@@ -254,7 +254,7 @@ impl Studio {
         }
         let mut new = old.clone();
         if let Err(error) = new.change_range(range, self.preserve_dates.get_untracked()) {
-            self.status.set(error.into());
+            self.status.set(tr(self.language.get_untracked(), error));
             return;
         }
         let old_count = old.layers.painted_cells();
@@ -262,9 +262,10 @@ impl Studio {
         if old_count > new_count
             && !web_sys::window()
                 .and_then(|w| {
-                    w.confirm_with_message(
+                    w.confirm_with_message(&tr(
+                        self.language.get_untracked(),
                         "Changing the range clips some artwork. Continue? You can undo this.",
-                    )
+                    ))
                     .ok()
                 })
                 .unwrap_or(false)
@@ -337,7 +338,7 @@ impl Studio {
                     });
                     self.save();
                 }
-                Err(error) => self.status.set(error),
+                Err(error) => self.status.set(tr(self.language.get_untracked(), &error)),
             }
         });
     }
@@ -443,8 +444,10 @@ impl Studio {
                 .session
                 .with_untracked(|s| s.project.layers.active_visible())
             {
-                self.status
-                    .set("Show the active layer before drawing".into());
+                self.status.set(tr(
+                    self.language.get_untracked(),
+                    "Show the active layer before drawing",
+                ));
                 return;
             }
             if tool == Tool::Fill {

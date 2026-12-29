@@ -152,6 +152,7 @@ fn generate(
     tab: GeneratorTab,
     calendar: &Calendar,
     controls: Controls,
+    language: Language,
 ) -> Result<Option<Generated>, String> {
     let (width, height, mask) = (calendar.width(), calendar.height(), calendar.mask());
     match tab {
@@ -174,7 +175,7 @@ fn generate(
             )
             .map_err(|error| error.to_string())?;
             Ok(Some(Generated {
-                name: "Image import".into(),
+                name: tr(language, "Image import"),
                 art,
             }))
         }),
@@ -183,7 +184,7 @@ fn generate(
             let art = render_text(&text, width, height, &mask, controls.text_options.get())
                 .map_err(|error| error.to_string())?;
             Ok(Some(Generated {
-                name: format!("Text · {}", text.chars().take(40).collect::<String>()),
+                name: format!("{} · {}", tr(language, "Text"), text.chars().take(40).collect::<String>()),
                 art,
             }))
         }
@@ -207,7 +208,7 @@ fn generate(
 
 #[component]
 fn Slider(
-    label: &'static str,
+    label: Signal<String>,
     min: i32,
     max: i32,
     unit: &'static str,
@@ -217,8 +218,8 @@ fn Slider(
 ) -> impl IntoView {
     view! {
         <label class="generator-slider">
-            <span><span>{label}</span><output>{move || format!("{}{}", value.get(), unit)}</output></span>
-            <input type="range" min=min max=max step="1" aria-label=label
+            <span><span>{move || label.get()}</span><output>{move || format!("{}{}", value.get(), unit)}</output></span>
+            <input type="range" min=min max=max step="1" aria-label=move || label.get()
                 prop:value=move || value.get().to_string() disabled=move || disabled.get()
                 on:input=move |event| { if let Ok(value) = event_target_value(&event).parse::<i32>() { on_change.run(value); } }/>
         </label>
@@ -227,12 +228,12 @@ fn Slider(
 
 #[component]
 fn ForegroundPicker(
-    label: &'static str,
+    label: Signal<String>,
     level: Signal<Level>,
     on_change: Callback<Level>,
 ) -> impl IntoView {
     view! {
-        <div class="generator-field"><span>{label}</span>
+        <div class="generator-field"><span>{move || label.get()}</span>
             <div class="generator-foreground">
                 {Level::ALL.into_iter().filter(|level| *level != Level::Empty).map(|item| view! {
                     <button class="foreground-button" class:chosen=move || level.get() == item aria-label=format!("Foreground level {}", item as u8)
@@ -247,12 +248,13 @@ fn ForegroundPicker(
 
 #[component]
 fn ImageControls(controls: Controls) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let settings = controls.image_settings;
     view! {
         <div class="generator-controls-body">
             <label class="image-upload">
                 <input type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                    aria-label="Import image file" on:change=move |event| {
+                    aria-label=move || tr(language.get(), "Import image file") on:change=move |event| {
                         if let Some(input) = event.target().and_then(|target| target.dyn_into::<HtmlInputElement>().ok()) { controls.load_file(input); }
                     }/>
                 {move || controls.image.with(|state| {
@@ -260,9 +262,9 @@ fn ImageControls(controls: Controls) -> impl IntoView {
                         view! {
                             <div class="image-source" class:panoramic={loaded.source.width() > loaded.source.height().saturating_mul(3)}>
                                 <div class="source-thumbnail">
-                                    {loaded.preview_url.as_ref().map(|url| view! { <img src=url.clone() alt="Imported source image"/> })}
+                                    {loaded.preview_url.as_ref().map(|url| view! { <img src=url.clone() alt=move || tr(language.get(), "Imported source image")/> })}
                                 </div>
-                                <div class="source-info"><strong>{loaded.name.clone()}</strong><span>{format!("{} × {} px", loaded.source.width(), loaded.source.height())}</span><span class="source-link">"Replace image"</span></div>
+                                <div class="source-info"><strong>{loaded.name.clone()}</strong><span>{format!("{} × {} px", loaded.source.width(), loaded.source.height())}</span><span class="source-link"><T text="Replace image"/></span></div>
                             </div>
                         }.into_any()
                     } else {
@@ -270,48 +272,48 @@ fn ImageControls(controls: Controls) -> impl IntoView {
                             <div class="upload-placeholder">
                                 <GeneratorIcon tab=GeneratorTab::Image/>
                                 <strong><T text="Choose image"/></strong>
-                                <span>"PNG, JPG or WebP · max 10 MiB"</span>
+                                <span><T text="PNG, JPG or WebP · max 10 MiB"/></span>
                             </div>
                         }.into_any()
                     }
                 })}
             </label>
-            <div class="image-load-status" role="status">{move || controls.image.with(|state| if state.loading { "Decoding image…".into() } else { state.error.clone().unwrap_or_default() })}</div>
+            <div class="image-load-status" role="status">{move || controls.image.with(|state| if state.loading { tr(language.get(), "Decoding image…") } else { state.error.as_ref().map(|error| tr(language.get(), error)).unwrap_or_default() })}</div>
             <div class="generator-section-head"><h3><T text="Conversion"/></h3><button class="button quiet compact" on:click=move |_| settings.set(Settings::default())><T text="Reset"/></button></div>
             <label class="generator-field"><T text="Fit"/>
-                <select aria-label="Image fit" prop:value=move || match settings.get().fit { Fit::Contain => "contain", Fit::Cover => "cover", Fit::Stretch => "stretch" }
+                <select aria-label=move || tr(language.get(), "Image fit") prop:value=move || match settings.get().fit { Fit::Contain => "contain", Fit::Cover => "cover", Fit::Stretch => "stretch" }
                     on:change=move |event| settings.update(|value| value.fit = match event_target_value(&event).as_str() { "cover" => Fit::Cover, "stretch" => Fit::Stretch, _ => Fit::Contain })>
-                    <option value="contain">"Contain · preserve aspect"</option>
-                    <option value="cover">"Cover · crop to fill"</option>
-                    <option value="stretch">"Stretch to calendar"</option>
+                    <option value="contain"><T text="Contain · preserve aspect"/></option>
+                    <option value="cover"><T text="Cover · crop to fill"/></option>
+                    <option value="stretch"><T text="Stretch to calendar"/></option>
                 </select>
             </label>
-            <Slider label="Scale" min=25 max=200 unit="%" value=Signal::derive(move || i32::from(settings.get().scale_percent))
+            <Slider label=Signal::derive(move || tr(language.get(), "Scale")) min=25 max=200 unit="%" value=Signal::derive(move || i32::from(settings.get().scale_percent))
                 on_change=Callback::new(move |value: i32| settings.update(|s| s.scale_percent = value as u16))/>
-            <Slider label="Brightness" min=-100 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().brightness))
+            <Slider label=Signal::derive(move || tr(language.get(), "Brightness")) min=-100 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().brightness))
                 on_change=Callback::new(move |value: i32| settings.update(|s| s.brightness = value as i16))/>
-            <Slider label="Contrast" min=-100 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().contrast))
+            <Slider label=Signal::derive(move || tr(language.get(), "Contrast")) min=-100 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().contrast))
                 on_change=Callback::new(move |value: i32| settings.update(|s| s.contrast = value as i16))/>
             <label class="generator-check"><input type="checkbox" prop:checked=move || settings.get().dark_is_high
                 on:change=move |event| settings.update(|s| s.dark_is_high = event_target_checked(&event))/><T text="Dark pixels = higher contributions"/></label>
             <label class="generator-field"><T text="Quantization / dithering"/>
-                <select aria-label="Image algorithm" prop:value=move || match settings.get().quantization {
+                <select aria-label=move || tr(language.get(), "Image algorithm") prop:value=move || match settings.get().quantization {
                     Quantization::Nearest => "nearest", Quantization::FloydSteinberg => "floyd", Quantization::Ordered => "ordered", Quantization::Threshold => "threshold"
                 } on:change=move |event| settings.update(|s| s.quantization = match event_target_value(&event).as_str() {
                     "floyd" => Quantization::FloydSteinberg, "ordered" => Quantization::Ordered, "threshold" => Quantization::Threshold, _ => Quantization::Nearest
                 })>
-                    <option value="nearest">"Nearest neighbor · five levels"</option>
+                    <option value="nearest"><T text="Nearest neighbor · five levels"/></option>
                     <option value="floyd">"Floyd–Steinberg"</option>
-                    <option value="ordered">"Ordered · Bayer 4×4"</option>
-                    <option value="threshold">"Threshold · two levels"</option>
+                    <option value="ordered"><T text="Ordered · Bayer 4×4"/></option>
+                    <option value="threshold"><T text="Threshold · two levels"/></option>
                 </select>
             </label>
             <Show when=move || matches!(settings.get().quantization, Quantization::FloydSteinberg | Quantization::Ordered)>
-                <Slider label="Dither strength" min=0 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().dither_strength))
+                <Slider label=Signal::derive(move || tr(language.get(), "Dither strength")) min=0 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().dither_strength))
                     on_change=Callback::new(move |value: i32| settings.update(|s| s.dither_strength = value as u8))/>
             </Show>
             <Show when=move || settings.get().quantization == Quantization::Threshold>
-                <Slider label="Threshold" min=0 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().threshold))
+                <Slider label=Signal::derive(move || tr(language.get(), "Threshold")) min=0 max=100 unit="%" value=Signal::derive(move || i32::from(settings.get().threshold))
                     on_change=Callback::new(move |value: i32| settings.update(|s| s.threshold = value as u8))/>
             </Show>
             <div class="generator-field">
@@ -333,21 +335,22 @@ fn ImageControls(controls: Controls) -> impl IntoView {
 
 #[component]
 fn TextControls(controls: Controls) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let options = controls.text_options;
     view! {
         <div class="generator-controls-body">
             <label class="generator-field"><T text="Text"/>
-                <input class="generator-text-input" type="text" maxlength="128" aria-label="Bitmap text" placeholder="Enter text"
+                <input class="generator-text-input" type="text" maxlength="128" aria-label=move || tr(language.get(), "Bitmap text") placeholder=move || tr(language.get(), "Enter text")
                     prop:value=move || controls.text.get() on:input=move |event| controls.text.set(event_target_value(&event))/>
             </label>
             <p class="generator-note"><T text="5 × 7 bitmap · uppercase, lowercase, digits and symbols"/></p>
-            <Slider label="Letter spacing" min=0 max=4 unit=" px" value=Signal::derive(move || options.get().spacing as i32)
+            <Slider label=Signal::derive(move || tr(language.get(), "Letter spacing")) min=0 max=4 unit=" px" value=Signal::derive(move || options.get().spacing as i32)
                 on_change=Callback::new(move |value: i32| options.update(|s| s.spacing=value as usize))/>
             <label class="generator-check"><input type="checkbox" prop:checked=move || options.get().centered
                 on:change=move |event| options.update(|s| s.centered=event_target_checked(&event))/><T text="Center in complete weeks"/></label>
-            <ForegroundPicker label="Text intensity" level=Signal::derive(move || options.get().level)
+            <ForegroundPicker label=Signal::derive(move || tr(language.get(), "Text intensity")) level=Signal::derive(move || options.get().level)
                 on_change=Callback::new(move |level: Level| options.update(|s| s.level=level))/>
-            <p class="generator-note">"Text never spills into an incomplete week. Reduce letter spacing or shorten the text if needed."</p>
+            <p class="generator-note"><T text="Text never spills into an incomplete week. Reduce letter spacing or shorten the text if needed."/></p>
         </div>
     }
 }
@@ -364,25 +367,26 @@ fn PatternThumbnail(pattern: Pattern) -> impl IntoView {
 
 #[component]
 fn PatternControls(controls: Controls) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let options = controls.pattern_options;
     view! {
         <div class="generator-controls-body">
             <div class="pattern-gallery">
                 {Pattern::ALL.into_iter().map(|pattern| view! {
                     <button class="pattern-card" class:chosen=move || controls.pattern.get()==pattern
-                        title=pattern.category() aria-label=format!("Template {}",pattern.name())
+                        title=move || tr(language.get(), pattern.category()) aria-label=move || format!("{} {}", tr(language.get(), "Template"), tr(language.get(), pattern.name()))
                         aria-pressed=move || (controls.pattern.get()==pattern).to_string()
                         on:click=move |_| controls.pattern.set(pattern)>
                         <PatternThumbnail pattern=pattern/>
-                        <span>{pattern.name()}</span>
+                        <span>{move || tr(language.get(), pattern.name())}</span>
                     </button>
                 }).collect_view()}
             </div>
-            <ForegroundPicker label="Pattern intensity" level=Signal::derive(move || options.get().level)
+            <ForegroundPicker label=Signal::derive(move || tr(language.get(), "Pattern intensity")) level=Signal::derive(move || options.get().level)
                 on_change=Callback::new(move |level: Level| options.update(|s| s.level=level))/>
             <label class="generator-check"><input type="checkbox" disabled=move || !controls.pattern.get().repeats()
-                prop:checked=move || options.get().repeat on:change=move |event| options.update(|s| s.repeat=event_target_checked(&event))/>"Repeat across full weeks"</label>
-            <Slider label="Repeat spacing" min=0 max=4 unit=" px" value=Signal::derive(move || options.get().spacing as i32)
+                prop:checked=move || options.get().repeat on:change=move |event| options.update(|s| s.repeat=event_target_checked(&event))/><T text="Repeat across full weeks"/></label>
+            <Slider label=Signal::derive(move || tr(language.get(), "Repeat spacing")) min=0 max=4 unit=" px" value=Signal::derive(move || options.get().spacing as i32)
                 disabled=Signal::derive(move || !options.get().repeat || !controls.pattern.get().repeats())
                 on_change=Callback::new(move |value: i32| options.update(|s| s.spacing=value as usize))/>
         </div>
@@ -391,6 +395,7 @@ fn PatternControls(controls: Controls) -> impl IntoView {
 
 #[component]
 fn GeneratedGrid(id: &'static str, art: PixelArt, calendar: Calendar) -> impl IntoView {
+    let language = use_context::<RwSignal<Language>>().expect("language context");
     let width = art.width();
     let height = art.height();
     let cells = art.pixels().iter().copied().enumerate().map(|(index, level)| {
@@ -401,7 +406,7 @@ fn GeneratedGrid(id: &'static str, art: PixelArt, calendar: Calendar) -> impl In
             fill=if valid { color(level) } else { "transparent" }/> }
     }).collect_view();
     view! { <svg id=id class="generator-grid" viewBox=format!("0 0 {} {}", width*11, height*11)
-    role="img" aria-label=if id=="generated-grid" { "Generated layer preview" } else { "Canvas after applying generated layer" }>{cells}</svg> }
+    role="img" aria-label=move || tr(language.get(), if id=="generated-grid" { "Generated layer preview" } else { "Canvas after applying generated layer" })>{cells}</svg> }
 }
 
 #[component]
@@ -431,7 +436,7 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
     });
 
     let generated = Memo::new(move |_| match tab.get() {
-        Some(active) => generate(active, &calendar.get(), controls),
+        Some(active) => generate(active, &calendar.get(), controls, language.get()),
         None => Ok(None),
     });
     let composite = Memo::new(move |_| {
@@ -460,12 +465,12 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
                 if dialog_ref.get_untracked().is_some_and(|dialog| !dialog.open()) { tab.set(None); }
             }>
             <header class="generator-dialog-header">
-                <div><h2 id="generator-title">{active_label}</h2><span>"Add generated pixels to your artwork"</span></div>
-                <button class="icon-button" aria-label="Close generator" on:click=move |_| tab.set(None)>"×"</button>
+                <div><h2 id="generator-title">{active_label}</h2><span><T text="Add generated pixels to your artwork"/></span></div>
+                <button class="icon-button" aria-label=move || tr(language.get(), "Close generator") on:click=move |_| tab.set(None)>"×"</button>
             </header>
-            <nav class="generator-tabs" aria-label="Artwork generators">
+            <nav class="generator-tabs" aria-label=move || tr(language.get(), "Artwork generators")>
                 {GeneratorTab::ALL.into_iter().map(|item| view! {
-                    <button class="generator-tab" class:active=move || tab.get()==Some(item) aria-label=format!("Generator tab {}",item.label())
+                    <button class="generator-tab" class:active=move || tab.get()==Some(item) aria-label=move || format!("{} {}", tr(language.get(), "Generator tab"), tr(language.get(), item.label()))
                         aria-pressed=move || (tab.get()==Some(item)).to_string() on:click=move |_| tab.set(Some(item))>
                         <GeneratorIcon tab=item/><span>{move || tr(language.get(), item.label())}</span>
                     </button>
@@ -483,7 +488,7 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
                     </div>
                     <div class="generator-preview-panel">
                         <div class="generator-preview-label"><strong><T text="Generated layer"/></strong><span>{move || match generated.get() {
-                            Ok(Some(generated)) => format!("{} colored days", generated.art.pixels().iter().filter(|&&level| level != Level::Empty).count()), _ => "Awaiting input".into()
+                            Ok(Some(generated)) => format!("{} {}", generated.art.pixels().iter().filter(|&&level| level != Level::Empty).count(), tr(language.get(), "colored days")), _ => tr(language.get(), "Awaiting input")
                         }}</span></div>
                         <div class="generator-artwork">
                             {move || {
@@ -497,7 +502,7 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
                         </div>
                     </div>
                     <div class="generator-preview-panel">
-                        <div class="generator-preview-label"><strong>"Canvas after apply"</strong><span>"New top layer"</span></div>
+                        <div class="generator-preview-label"><strong><T text="Canvas after apply"/></strong><span><T text="New top layer"/></span></div>
                         <div class="generator-artwork composite-artwork">
                             {move || {
                                 let calendar = calendar.get();
@@ -510,26 +515,26 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
                         </div>
                     </div>
                     <label class="generator-check transparent-option">
-                        <input type="checkbox" aria-label="Transparent empty pixels" prop:checked=move || controls.transparent.get()
+                        <input type="checkbox" aria-label=move || tr(language.get(), "Transparent empty pixels") prop:checked=move || controls.transparent.get()
                             on:change=move |event| controls.transparent.set(event_target_checked(&event))/>
                         <T text="Transparent empty pixels"/>
                     </label>
-                    <p class="generator-note">"Unavailable calendar dates are always skipped. Applying a generator adds one editable layer and is undoable."</p>
+                    <p class="generator-note"><T text="Unavailable calendar dates are always skipped. Applying a generator adds one editable layer and is undoable."/></p>
                     <div class="generator-alert" role="status">{move || {
                         let manual = apply_error.get();
-                        if !manual.is_empty() { return manual }
+                        if !manual.is_empty() { return tr(language.get(), &manual) }
                         match generated.get() {
-                            Err(error) => error,
-                            Ok(None) => if controls.image.with(|state| state.loading) { "Decoding your image…".into() } else { "Choose an image to generate a preview.".into() },
-                            Ok(Some(_)) => composite.get().err().unwrap_or_default(),
+                            Err(error) => tr(language.get(), &error),
+                            Ok(None) => if controls.image.with(|state| state.loading) { tr(language.get(), "Decoding your image…") } else { tr(language.get(), "Choose an image to generate a preview.") },
+                            Ok(Some(_)) => composite.get().err().map(|error| tr(language.get(), &error)).unwrap_or_default(),
                         }
                     }}</div>
                 </section>
             </div>
             <footer class="generator-dialog-footer">
-                <span>"Generated artwork stays in this project."</span>
+                <span><T text="Generated artwork stays in this project."/></span>
                 <div><button class="button secondary" on:click=move |_| tab.set(None)><T text="Cancel"/></button>
-                    <button class="button primary" aria-label="Apply generated layer" disabled=move || !can_apply()
+                    <button class="button primary" aria-label=move || tr(language.get(), "Apply generated layer") disabled=move || !can_apply()
                         on:click=move |_| {
                             if let Ok(Some(generated)) = generated.get_untracked() {
                                 match studio.apply_generated(&generated.name,&generated.art,controls.transparent.get_untracked()) {
@@ -537,7 +542,7 @@ pub fn GeneratorDialog(studio: Studio, tab: RwSignal<Option<GeneratorTab>>) -> i
                                     Err(error) => apply_error.set(error.into()),
                                 }
                             }
-                        }>"Add as layer"</button>
+                        }><T text="Add as layer"/></button>
                 </div>
             </footer>
         </dialog>
