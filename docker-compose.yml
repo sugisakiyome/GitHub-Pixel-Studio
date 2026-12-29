@@ -1,0 +1,45 @@
+# GitHub Pixel Studio — self-host and browser demo
+#
+# Demo (no GitHub login; draw / export JSON & PNG in the browser):
+#   docker compose --profile demo up --build
+#   open http://127.0.0.1:8090
+#
+# Self-host (full calendar sync + Git bundle export when a token is provided):
+#   copy .env.example to .env and set GITHUB_TOKEN (never commit .env)
+#   docker compose --profile selfhost up --build
+#   open http://127.0.0.1:8091
+#
+# Credentials must stay in the environment or an untracked .env file.
+# Do not bake tokens into the image or compose file.
+
+services:
+  demo:
+    profiles: ["demo"]
+    build: .
+    image: github-pixel-studio:local
+    ports:
+      - "8090:8090"
+    environment:
+      PIXEL_STUDIO_MODE: demo
+    command: ["--demo", "--addr", "0.0.0.0:8090", "--no-open", "--no-gh"]
+    restart: unless-stopped
+
+  selfhost:
+    profiles: ["selfhost"]
+    build: .
+    image: github-pixel-studio:local
+    ports:
+      - "8091:8090"
+    environment:
+      PIXEL_STUDIO_MODE: selfhost
+      # Optional. Required for contribution calendar fetch and verified Git bundle export.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    command: ["--self-host", "--addr", "0.0.0.0:8090", "--no-open", "--no-gh"]
+    # Drawings live in the browser. Git generation uses the container temp dir.
+    # Mount only if you add host-side scratch or future server-side storage.
+    volumes:
+      - pixel-studio-data:/data
+    restart: unless-stopped
+
+volumes:
+  pixel-studio-data:

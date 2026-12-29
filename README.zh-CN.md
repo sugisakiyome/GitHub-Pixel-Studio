@@ -64,6 +64,8 @@
 
 **Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md) · [发布流程](docs/releasing.md#简体中文)
 
+**Docker 体验版 / 自托管** · 已安装 Docker 时，执行 `docker compose --profile demo up --build`，打开 http://127.0.0.1:8090 即可在浏览器试用（无需登录，可本地绘制与导出）。自托管可复制 `.env.example` 为 `.env` 并设置 `GITHUB_TOKEN`，再执行 `docker compose --profile selfhost up --build`，访问 http://127.0.0.1:8091，可同步贡献日历并导出 Git Bundle。说明见 [Docker、自托管与在线体验](docs/docker.md)。
+
 在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。[查看手机界面](docs/media/mobile-zh.png)
 
 ### 从源码构建

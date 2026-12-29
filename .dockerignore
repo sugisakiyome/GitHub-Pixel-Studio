@@ -1,0 +1,16 @@
+target/
+frontend/dist/
+.git/
+.github/
+docs/media/
+assets/screenshots/
+assets/features/
+examples/
+**/*.md
+!README.md
+!LICENSE
+.env
+.env.*
+!.env.example
+*.bundle
+*.exe
