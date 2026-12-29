@@ -2,6 +2,7 @@
 name = "pixel-studio-backend"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 contribution-core.workspace = true
