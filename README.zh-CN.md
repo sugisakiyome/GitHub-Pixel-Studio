@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-lockup-dark.svg">
-    <img src="docs/media/logo-lockup.svg" width="640" alt="GitHub Pixel Studio — Make Your GitHub Contributions Art.">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-lockup-dark.svg">
+    <img src="assets/logo/logo-lockup-light.svg" width="640" alt="GitHub Pixel Studio — Make Your GitHub Contributions Art.">
   </picture>
 </p>
 
@@ -13,7 +13,8 @@
   <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
   <img src="https://img.shields.io/badge/workspace-0.1.0-3269b3" alt="workspace 0.1.0">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-306850" alt="AGPL-3.0-only"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-3da639" alt="AGPL-3.0-only"></a>
+  <img src="https://img.shields.io/badge/status-active%20development-3da639" alt="Active development">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">快速开始</a> · <a href="#publish">发布作品</a> · <a href="#develop">参与开发</a></p>
@@ -27,31 +28,31 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/draw.gif" alt="逐日绘制" width="100%">
+      <img src="assets/features/draw.gif" alt="逐日绘制" width="100%">
       <br><strong>逐日绘制</strong><br>用铅笔、直线、形状和填充绘制五级贡献色，悬停即可查看日期。
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/image-dither.gif" alt="导入图片" width="100%">
+      <img src="assets/features/image-import.gif" alt="导入图片" width="100%">
       <br><strong>导入图片</strong><br>将 PNG、JPEG 或 WebP 映射到七行画布，调整明暗、阈值、有序抖动或 Floyd–Steinberg 误差扩散。
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/text-pattern.gif" alt="文字与图案" width="100%">
+      <img src="assets/features/text-patterns.gif" alt="文字与图案" width="100%">
       <br><strong>文字与图案</strong><br>用 5×7 点阵字体排版英文字母、数字和标点。文字可居中，11 个模板支持重复排列。
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/layers.gif" alt="分层编辑" width="100%">
+      <img src="assets/features/layers.gif" alt="分层编辑" width="100%">
       <br><strong>分层编辑</strong><br>切换图层可见性、重命名或调整顺序。一次撤销即可还原一笔绘制或整次导入。
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/media/save-restore.gif" alt="保存与恢复" width="100%">
+      <img src="assets/features/save-restore.gif" alt="保存与恢复" width="100%">
       <br><strong>保存与恢复</strong><br>在同一浏览器恢复本地草稿，也可用 JSON 将完整图层带到另一台设备。
     </td>
     <td width="50%" valign="top">
-      <img src="docs/media/github-plan.gif" alt="预览提交计划" width="100%">
+      <img src="assets/features/github-plan.gif" alt="预览提交计划" width="100%">
       <br><strong>预览提交计划</strong><br>对比现有贡献、目标作品和预测结果，导出前核对逐日增量。演示使用样本数据。
     </td>
   </tr>
@@ -142,3 +143,14 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 ```
 
 [技术架构](docs/architecture.md) · [测试和进度](docs/progress.md) · [灵感来源 GitGreen](https://github.com/aklo360/gitgreen)
+## 项目状态
+
+**积极开发中 · workspace 版本 0.1.0 · 尚无带标签的 GitHub Release。** 编辑器、图片/文字/模板生成、贡献规划和本地 Git Bundle 生成功能均已实现并在本地验证。GitHub Actions 已配置；托管 CI 运行仍受仓库账户的账单限制影响。
+
+## 许可证与联系
+
+项目仅按 **GNU Affero General Public License v3.0 (AGPL-3.0-only)** 授权，详见 [LICENSE](LICENSE)。
+
+- GitHub：[sugisakiyome](https://github.com/sugisakiyome)
+- X：[@sugisaki_yome](https://x.com/sugisaki_yome)
+- 邮箱：_公开前补充对外联系邮箱。_

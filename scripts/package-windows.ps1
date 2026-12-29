@@ -114,6 +114,7 @@ try {
         'docs/installation.md',
         'docs/troubleshooting.md',
         'docs/architecture.md',
+        'docs/brand-guide.md',
         'docs/progress.md',
         'examples/pixel-hearts.json'
     )
@@ -123,6 +124,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $repoRoot $relativePath) -Destination $destination
     }
     Copy-Item -LiteralPath (Join-Path $repoRoot 'docs/media') -Destination (Join-Path $payload 'docs/media') -Recurse
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'assets') -Destination (Join-Path $payload 'assets') -Recurse
 
     $sourceName = "$name-source.zip"
     $binaryName = "$name-windows-x64.zip"
