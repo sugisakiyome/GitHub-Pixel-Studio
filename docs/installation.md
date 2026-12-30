@@ -109,7 +109,7 @@ On Linux the binary is `target/release/github-pixel-studio-desktop`. On Windows 
 
 #### GitHub OAuth App
 
-The desktop app includes the public client ID for **Pixel Studio for GitHub**. Select **Sign in with GitHub**, check the application name and permissions, then enter only the code shown in your own editor at [GitHub Device Login](https://github.com/login/device). If your access token expires, sign out and sign in again. No client secret is required.
+The desktop app includes the public client ID for **Pixel Studio for GitHub**. Select **Sign in with GitHub**, check the application name and permissions, then enter only the code shown in your own editor at [GitHub Device Login](https://github.com/login/device). The app restores your session on restart and refreshes expiring tokens when possible. Sign in again if GitHub revokes access. No client secret is required.
 
 **Optional for maintainers** — To use your own OAuth App, follow these steps. The environment variable overrides the per-user file, then the file beside the executable, then the built-in ID.
 
@@ -124,7 +124,7 @@ Provide the client ID in one of these ways:
 - Set `GITHUB_PIXEL_STUDIO_CLIENT_ID` before launching the desktop app.
 - Copy `desktop/oauth.example.json` to `oauth.json` beside the desktop executable, or to the per-user config directory `github-pixel-studio/oauth.json`, and replace the placeholder with your client ID.
 
-The app requests the `repo` and `read:user` scopes so it can read the signed-in calendar, create a repository and push. After you approve the device code at [https://github.com/login/device](https://github.com/login/device), the token is stored in the operating system credential store when available, otherwise in an owner-only file under the user config directory. The token is never written to project JSON, logs or Git remotes.
+The app requests the `repo` and `read:user` scopes so it can read the signed-in calendar, create a repository and push. After you approve the device code at [https://github.com/login/device](https://github.com/login/device), Windows stores your session in Credential Manager. Other desktop platforms use an owner-only file in the user config directory. Sign out before leaving a shared computer. The token is never written to project JSON, logs or Git remotes.
 
 #### In-app publish path
 
@@ -245,7 +245,7 @@ Linux 生成的程序位于 `target/release/github-pixel-studio-desktop`，Windo
 
 #### GitHub OAuth App
 
-桌面版已内置 **Pixel Studio for GitHub** 的公开 Client ID。点击「使用 GitHub 登录」，在 [GitHub 设备登录页](https://github.com/login/device) 只输入自己编辑器中显示的设备码，核对应用名称和授权范围后再批准。访问令牌过期时，退出后重新登录。无需 Client Secret。
+桌面版已内置 **Pixel Studio for GitHub** 的公开 Client ID。点击「使用 GitHub 登录」，在 [GitHub 设备登录页](https://github.com/login/device) 只输入自己编辑器中显示的设备码，核对应用名称和授权范围后再批准。重启后自动恢复登录，有效的刷新令牌可用于续期。若授权已撤销，请重新登录。无需 Client Secret。
 
 **维护者可选配置** — 如需使用自己的 OAuth App，请按下列步骤配置。读取顺序依次为环境变量、用户配置、程序旁的配置和内置 ID。
 
@@ -260,7 +260,7 @@ Linux 生成的程序位于 `target/release/github-pixel-studio-desktop`，Windo
 - 启动桌面版前设置 `GITHUB_PIXEL_STUDIO_CLIENT_ID`。
 - 将 `desktop/oauth.example.json` 复制为桌面程序旁的 `oauth.json`，或复制到用户配置目录 `github-pixel-studio/oauth.json`，并把占位符替换为你的 client ID。
 
-应用会请求 `repo` 与 `read:user` 权限，以便读取已登录账户的贡献日历、创建仓库并推送。你在 [https://github.com/login/device](https://github.com/login/device) 批准设备码后，令牌会优先保存到操作系统凭据库；若凭据库不可用，则写入用户配置目录中仅所有者可读写的文件。令牌不会写入工程 JSON、日志或 Git 远程地址。
+应用会请求 `repo` 与 `read:user` 权限，以便读取已登录账户的贡献日历、创建仓库并推送。你在 [https://github.com/login/device](https://github.com/login/device) 批准设备码后，Windows 将会话保存到凭据管理器。其他桌面平台使用用户配置目录中仅所有者可读写的文件。在共享设备上使用完毕后请退出登录。令牌不会写入工程 JSON、日志或 Git 远程地址。
 
 #### 软件内发布流程
 

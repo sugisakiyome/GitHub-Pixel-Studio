@@ -127,3 +127,11 @@ The shared server supports local, demo and self-hosted modes. Desktop account an
 Version checks cover the Tauri configuration, workspace crates, lockfile, guides and release filenames. CI checks the desktop host and the portable package. The optional Windows desktop workflow stages an NSIS installer for review. Native installer publication remains disabled. See [release instructions](releasing.md).
 
 Local Windows integration checks passed for the Rust workspace, the release helper tests and Trunk development build. The Rust suite includes hosted API isolation with a real loopback server and a push to a temporary local Git repository. These checks do not exercise live GitHub publication or installation of the NSIS package.
+
+## Desktop release candidate preparation
+
+The desktop GitHub panel guides first-time users through sign-in, calendar retrieval, plan review, local generation and confirmed publication. Users can preview the five steps, dismiss the guide and reopen it from Getting started. The tutorial does not approve commits or trigger publication.
+
+Desktop sign-in restores a saved session for the configured client ID. Windows uses Credential Manager. The app attempts token renewal, keeps the session during temporary network failures and clears rejected sessions. Older builds using a nonpersistent store may require another sign-in. Tests use isolated credentials and simulated renewal responses.
+
+The Windows desktop ZIP is a local review build. A real account restart and renewal check, live publication to a user-approved repository, and Windows installer verification remain separate release checks.
