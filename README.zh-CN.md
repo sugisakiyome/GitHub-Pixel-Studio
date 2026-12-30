@@ -9,6 +9,7 @@
   <a href="https://github.com/sugisakiyome/GitHub-Pixel-Studio/actions/workflows/ci.yml"><img src="https://github.com/sugisakiyome/GitHub-Pixel-Studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Rust-stable-ce6b37?logo=rust&amp;logoColor=white" alt="Rust stable">
   <img src="https://img.shields.io/badge/WebAssembly-wasm32-654ff0?logo=webassembly&amp;logoColor=white" alt="WebAssembly wasm32">
+  <img src="https://img.shields.io/badge/Tauri-2-24C8D8?logo=tauri&amp;logoColor=white" alt="Tauri 2">
   <img src="https://img.shields.io/badge/Leptos-0.8-e05238" alt="Leptos 0.8">
   <img src="https://img.shields.io/badge/Axum-0.8-45556c" alt="Axum 0.8">
   <img src="https://img.shields.io/badge/Git-bundle-238636?logo=git&amp;logoColor=white" alt="Git bundle">
@@ -19,7 +20,9 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="#start">快速开始</a> · <a href="#publish">发布作品</a> · <a href="#develop">参与开发</a></p>
 
-**把 GitHub 贡献日历变成画布。** 每列是一周，每个像素对应一天。在浏览器里创作，对照自己的真实贡献记录预览效果，再导出独立 Git 仓库，自行决定何时推送。
+**把 GitHub 贡献日历变成画布。** 一列是一周，一格是一天。画一幅像素画，导入图片，或用 5×7 字体排一行字。桌面版可以对照真实贡献预览效果，逐日核对提交数量，再由你决定是否推送。
+
+无需登录也能绘图。界面支持简体中文、英语、日语、法语和俄语。[查看手机界面](docs/media/mobile-zh.png)
 
 ![编辑器和实时贡献图中，PIXEL 文字两侧各有一颗爱心](docs/media/editor-zh.png)
 
@@ -62,15 +65,18 @@
 
 ## 快速开始
 
-**Windows x64 便携版** · 解压 ZIP，双击 `GitHub-Pixel-Studio.exe`，保持服务窗口打开。浏览器会自动进入编辑器。绘图可离线使用，生成 Git 仓库需要 Git 2.28 或更高版本。[安装与启动选项](docs/installation.md#简体中文) · [常见问题](docs/troubleshooting.md) · [发布流程](docs/releasing.md#简体中文)
+**首次发布准备中。** 目前可从源码启动，或在仓库根目录运行 Docker 体验版。正式安装包请以 [GitHub Releases](https://github.com/sugisakiyome/GitHub-Pixel-Studio/releases) 为准。
 
-**Docker 体验版 / 自托管** · 已安装 Docker 时，执行 `docker compose --profile demo up --build`，打开 http://127.0.0.1:8090 即可在浏览器试用（无需登录，可本地绘制与导出）。自托管可复制 `.env.example` 为 `.env` 并设置 `GITHUB_TOKEN`，再执行 `docker compose --profile selfhost up --build`，访问 http://127.0.0.1:8091，可同步贡献日历并导出 Git Bundle。说明见 [Docker、自托管与在线体验](docs/docker.md)。
+| 使用方式 | 适合的场景 | 如何发布作品 |
+| --- | --- | --- |
+| [Tauri 2 桌面版](docs/installation.md#桌面版) | 在独立窗口中完成绘制、登录和推送 | 在软件内生成历史，确认后推送到自己的仓库 |
+| [Windows x64 便携版](docs/installation.md#简体中文) | 双击 `GitHub-Pixel-Studio.exe`，在浏览器使用 | 连接 GitHub 后导出 Git Bundle，手动推送 |
+| [Docker 体验版](docs/docker.md#browser-demo) | 无需登录，直接试用编辑器 | 可保存工程，默认不连接 GitHub |
+| [Docker 自托管](docs/docker.md#self-host) | 在可信环境中读取指定账号的贡献日历 | 配置服务端凭据后可导出 Git Bundle |
 
-在顶部语言菜单中可切换简体中文、英语、日语、法语和俄语。浏览器会记住你的选择。[查看手机界面](docs/media/mobile-zh.png)
+### 在桌面上运行
 
-### 从源码构建
-
-通过 [rustup](https://rustup.rs/) 安装稳定版 Rust，准备好 Git，然后在终端运行下列命令。
+先安装 [Rust 稳定版](https://rustup.rs/)、Git 2.28 或更新版本，以及 [Tauri 构建依赖](https://v2.tauri.app/start/prerequisites/)。Windows 需要 WebView2，Linux 需要 WebKitGTK 4.1。
 
 ```sh
 git clone https://github.com/sugisakiyome/GitHub-Pixel-Studio.git
@@ -78,33 +84,43 @@ cd GitHub-Pixel-Studio
 rustup target add wasm32-unknown-unknown
 cargo install trunk --version 0.22.3 --locked
 cd frontend
-trunk serve
+trunk build --release --locked
+cd ..
+cargo run -p github-pixel-studio-desktop --release --locked --features embed
 ```
 
-打开 Trunk 输出的网址。绘制、图片处理和工程存储都在浏览器中完成。可以选择自然年、最近 364 天或无日期模拟画布。首尾的部分周会影响实际列数。
+### 在浏览器试画
 
-从 **Image**、**Text** 或 **Patterns** 进入生成器，预览后点击 **Add as layer**。图片上限为单文件 10 MiB、单边 8192 像素、总计 16,777,216 像素。工程保存图层和贡献等级，原图留在本机。
+```sh
+docker compose --profile demo up --build
+```
+
+打开 [本地体验版](http://127.0.0.1:8090)。如果已安装 Rust 和 Trunk，也可直接在 `frontend` 目录运行 `trunk serve`，打开终端显示的网址。切换应用、浏览器或端口前，请先导出 JSON 工程，保留分层作品。原图在本地处理。
 
 <a id="publish"></a>
 
 ## 从画布到 GitHub 主页
 
-浏览器按来源保存本地草稿，切换端口前请用 **Export project** 导出工程。停止 Trunk，登录 [GitHub CLI](https://cli.github.com/)，从仓库根目录运行以下命令。
+### 桌面版首次发布作品
+
+1. **登录。** 打开 GitHub 面板，点击 **使用 GitHub 登录**。仅在 [GitHub 设备验证页](https://github.com/login/device) 输入本机软件显示的设备码，核对应用名称 **Pixel Studio for GitHub** 和请求的权限后再授权。Windows 版使用凭据管理器保存会话。可从 **快速上手** 重新打开教程。
+2. **读取日历。** 选择年份或最近 52 周，画好图案后点击 **获取贡献**。对照实际贡献、目标设计和预测图。模拟画布没有日期，需先切换到带日期的画布。
+3. **选择合成方式。** 假设某天已有 3 次贡献，画出的像素按当前模型折算为 6 次。**覆盖（补齐目标）** 会补 3 次，预计共 6 次。**叠加到原有贡献** 会再加 6 次，预计共 9 次。两种方式都保留已有贡献，空白格不新增提交。
+4. **核对计划并生成。** 检查每日分布和总数，填写作者名、与 GitHub 关联的邮箱、提交消息、时间和时区。确认后在本地生成并校验 Git 历史，作者信息会写入提交。默认预算为每日 100 次、总计 5,000 次，硬上限为每日 1,000 次、总计 20,000 次。超过 15 分钟请刷新快照并重新核对。
+5. **确认推送。** 创建自己的仓库，或选择自己已有的空仓库。核对可见性、仓库地址和 `main` 分支后再确认。应用不会强制推送。
+
+连接失败时，应用会重试 Git。在 Windows 上，已启用的本机 HTTP 代理可用于重试。若仍无法连接，应用会通过 GitHub API 核对远端，在条件允许时继续上传。空仓库的首次推送仍需 Git 连通。建仓成功但推送失败时，请选同一个已有仓库重试。[推送排查](docs/troubleshooting.md#桌面版拒绝推送)
+
+### 便携版或浏览器手动发布
+
+已构建前端时，可在仓库根目录通过已登录的 [GitHub CLI](https://cli.github.com/) 启动本地服务。便携版也支持启动参数 `--use-gh`。自托管请参阅 [Docker 指南](docs/docker.md)。
 
 ```sh
 gh auth status
-cd frontend
-trunk build --release --locked
-cd ..
 cargo run -p pixel-studio-backend --locked -- --use-gh
 ```
 
-打开 [本地编辑器](http://127.0.0.1:8090) 并导入作品。仅监听本机的服务也可从环境变量 `GITHUB_TOKEN` 或 `GH_TOKEN` 读取凭据。凭据保留在后端。
-
-1. 在有日期的画布上打开 GitHub 面板，点击 **Fetch contributions**。比较实际、目标和预测图，选择观测、固定或相对阈值。
-2. **核对日期和数量。** 计划器只补足正差额。默认每日上限 100 次，总计 5,000 次。硬上限为每日 1,000 次，总计 20,000 次。快照超过 15 分钟后需要刷新。
-3. **确认本地生成。** 填写 Git 作者名、与 GitHub 账号关联的邮箱、提交消息、本地小时和以分钟计的 UTC 偏移量。核对计划后下载已验证的 Bundle。提交历史会包含作者信息。
-4. **手动发布。** 在自己账号下创建一个空的独立仓库，使用 `main` 作为默认分支。先检查本地克隆的历史，再替换下方地址，确认后自行推送。
+在 [本地编辑器](http://127.0.0.1:8090) 导入作品、获取贡献、核对计划并确认下载 Git Bundle。将以下地址替换为自己新建的空仓库，在下载目录运行。
 
 ```sh
 git clone pixel-studio-artwork.bundle pixel-artwork
@@ -145,9 +161,10 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 ```
 
 [技术架构](docs/architecture.md) · [测试和进度](docs/progress.md) · [灵感来源 GitGreen](https://github.com/aklo360/gitgreen)
+
 ## 项目状态
 
-**积极开发中 · workspace 版本 0.1.0 · 尚无带标签的 GitHub Release。** 编辑器、图片/文字/模板生成、贡献规划和本地 Git Bundle 生成功能均已实现并在本地验证。GitHub Actions 已配置；托管 CI 运行仍受仓库账户的账单限制影响。
+**发布准备中 · workspace 版本 0.1.0** · [更新日志](CHANGELOG.md) · [发布流程](docs/releasing.md#简体中文) · [常见问题](docs/troubleshooting.md#简体中文)
 
 ## 许可证与联系
 
@@ -155,4 +172,3 @@ cargo test -p pixel-studio-backend --locked browser_export -- --ignored --nocapt
 
 - GitHub：[sugisakiyome](https://github.com/sugisakiyome)
 - X：[@sugisaki_yome](https://x.com/sugisaki_yome)
-- 邮箱：_公开前补充对外联系邮箱。_

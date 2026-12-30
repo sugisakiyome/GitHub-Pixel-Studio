@@ -176,6 +176,7 @@ fn normalize(
     .map_err(|_| FetchError::InvalidResponse)
 }
 
+#[allow(dead_code)]
 pub async fn fetch(
     client: &reqwest::Client,
     token: &str,
@@ -194,7 +195,7 @@ pub async fn fetch(
     .await
 }
 
-async fn fetch_at(
+pub(crate) async fn fetch_at(
     client: &reqwest::Client,
     endpoint: &str,
     token: &str,

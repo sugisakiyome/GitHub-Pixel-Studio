@@ -131,9 +131,10 @@ fn schedule(
             }
             continue;
         };
-        if day.add != day.target_count.saturating_sub(baseline)
+        if day.add != plan.settings.blend.additions(baseline, day.target_count)
             || day.date > plan.snapshot_fetched_at.date_naive()
             || day.date > now.date_naive()
+            || day.projected_count.is_none()
             || day.projected_count != baseline.checked_add(day.add)
         {
             return Err(invalid("Commit plan row is inconsistent."));
@@ -443,6 +444,23 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn additive_plan_requires_the_full_increment_on_an_existing_day() {
+        let mut p = plan();
+        p.settings.blend = contribution_core::planner::BlendMode::Additive;
+        let row = p
+            .days
+            .iter_mut()
+            .find(|day| day.date == date(2, 29))
+            .unwrap();
+        row.baseline_count = Some(2);
+        row.projected_count = Some(5);
+        row.observed_level = Some(Level::Low);
+        validate_plan(&p, &author(), now()).unwrap();
+        p.settings.blend = contribution_core::planner::BlendMode::Target;
+        assert!(validate_plan(&p, &author(), now()).is_err());
     }
 
     #[test]

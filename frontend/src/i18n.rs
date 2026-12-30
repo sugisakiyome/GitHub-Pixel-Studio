@@ -158,6 +158,69 @@ pub fn tr(language: Language, key: &str) -> String {
             "Для экспорта нужен Git 2.28 или новее",
         ),
         (
+            "Start sign-in, then enter the code shown here at github.com/login/device. Check Pixel Studio for GitHub before approving.",
+            "点击登录，在 github.com/login/device 输入本窗口显示的设备码。核对应用为 Pixel Studio for GitHub 后再授权。",
+            "ログインを開始し、ここに表示されるコードを github.com/login/device に入力します。承認前に Pixel Studio for GitHub を確認してください。",
+            "Connectez-vous et saisissez le code affiché ici sur github.com/login/device. Vérifiez Pixel Studio for GitHub avant d’autoriser.",
+            "Введите код из приложения на github.com/login/device. Проверьте название Pixel Studio for GitHub перед подтверждением.",
+        ),
+        (
+            "Choose a year and draw in the editor. Fetch your calendar to compare the drawing with your GitHub activity. This only reads data.",
+            "先在编辑器选好年份并绘图，再读取贡献日历。此步骤只读取数据，方便你对照原图。",
+            "年を選び、絵を描いてからカレンダーを取得します。読み取りのみです。",
+            "Choisissez une année, dessinez et chargez le calendrier en lecture seule.",
+            "Выберите год, нарисуйте рисунок и загрузите календарь. Это только чтение.",
+        ),
+        (
+            "Compare the three grids. Fill gaps adds only what is missing. Additive adds every painted pixel. Check the dates and totals below.",
+            "对照三张图。覆盖只补差额，叠加会加上像素的全部数量。请核对下方每一天和总提交数。",
+            "3つの図を比較します。補完は不足分のみ、加算は全量を追加します。日付と合計を確認してください。",
+            "Comparez les trois grilles. Complétez les écarts ou ajoutez la valeur entière des pixels. Vérifiez les dates et le total.",
+            "Сравните три графика. Можно добавить разницу или полное значение пикселя. Проверьте даты и сумму.",
+        ),
+        (
+            "Use an email linked to GitHub. Review the time zone and confirm the plan. Generation stays on this device.",
+            "填写 GitHub 账号关联的邮箱，核对时区和计划后确认生成。这一步只在本机创建历史。",
+            "GitHub に登録したメールとタイムゾーンを確認します。履歴はローカルで生成されます。",
+            "Utilisez une adresse liée à GitHub. Vérifiez le fuseau et le plan avant la génération locale.",
+            "Укажите почту GitHub. Проверьте часовой пояс и план. История создаётся локально.",
+        ),
+        (
+            "Choose a new or empty repository you own. Check visibility and the main branch, then confirm the push. For a retry, select the existing repository.",
+            "选择自己名下的新仓库或空仓库。核对可见性和 main 分支后再确认推送。重试时选已有仓库。",
+            "自分の新規または空のリポジトリを選び、公開範囲と main を確認します。再試行は既存のリポジトリで行います。",
+            "Choisissez un dépôt neuf ou vide à vous. Vérifiez la visibilité et main avant l’envoi. En cas de reprise, choisissez le dépôt existant.",
+            "Выберите свой новый или пустой репозиторий. Проверьте видимость и ветку main. При повторе выберите существующий репозиторий.",
+        ),
+        (
+            "Skip guide",
+            "跳过教程",
+            "ガイドを閉じる",
+            "Fermer le guide",
+            "Скрыть гид",
+        ),
+        (
+            "Show me where",
+            "定位操作",
+            "場所を表示",
+            "Voir la commande",
+            "Показать",
+        ),
+        (
+            "Back to current step",
+            "返回当前步骤",
+            "現在の手順に戻る",
+            "Étape actuelle",
+            "Текущий шаг",
+        ),
+        (
+            "Sign-out failed. Please retry.",
+            "退出失败，请重试。",
+            "ログアウトできません。再試行してください。",
+            "Échec de déconnexion. Réessayez.",
+            "Не удалось выйти. Повторите попытку.",
+        ),
+        (
             "Getting started",
             "快速上手",
             "はじめに",
@@ -714,6 +777,272 @@ pub fn tr(language: Language, key: &str) -> String {
             "Récupérez les contributions et calculez d’abord un plan.",
             "Сначала загрузите данные о вкладах и рассчитайте план.",
         ),
+        (
+            "Desktop app",
+            "桌面应用",
+            "デスクトップアプリ",
+            "Application de bureau",
+            "Настольное приложение",
+        ),
+        (
+            "Signed in as",
+            "已登录为",
+            "ログイン中",
+            "Connecté en tant que",
+            "Выполнен вход как",
+        ),
+        (
+            "Sign in with GitHub",
+            "使用 GitHub 登录",
+            "GitHub でログイン",
+            "Se connecter avec GitHub",
+            "Войти через GitHub",
+        ),
+        (
+            "Waiting for GitHub…",
+            "正在等待 GitHub…",
+            "GitHub を待機中…",
+            "En attente de GitHub…",
+            "Ожидание GitHub…",
+        ),
+        (
+            "Sign out of GitHub",
+            "退出 GitHub",
+            "GitHub からログアウト",
+            "Se déconnecter de GitHub",
+            "Выйти из GitHub",
+        ),
+        (
+            "Sign out",
+            "退出登录",
+            "ログアウト",
+            "Se déconnecter",
+            "Выйти",
+        ),
+        (
+            "Sign in with GitHub inside this app. GitHub is the only sign-in method.",
+            "请在本应用内使用 GitHub 登录。GitHub 是唯一的登录方式。",
+            "このアプリ内で GitHub にログインします。ログイン方法は GitHub のみです。",
+            "Connectez-vous avec GitHub dans cette application. GitHub est la seule méthode de connexion.",
+            "Войдите через GitHub внутри приложения. GitHub — единственный способ входа.",
+        ),
+        (
+            "After you approve the plan, generate the commits, choose or create a repository, then confirm the push.",
+            "确认计划后，生成提交，选择或创建仓库，然后确认推送。",
+            "計画を承認したら、コミットを生成し、リポジトリを選択または作成してからプッシュを確認します。",
+            "Après avoir approuvé le plan, générez les commits, choisissez ou créez un dépôt, puis confirmez l’envoi.",
+            "После утверждения плана создайте коммиты, выберите или создайте репозиторий и подтвердите отправку.",
+        ),
+        (
+            "A GitHub OAuth App client ID is required. Set GITHUB_PIXEL_STUDIO_CLIENT_ID or oauth.json before signing in.",
+            "需要 GitHub OAuth App 的 client ID。登录前请设置 GITHUB_PIXEL_STUDIO_CLIENT_ID 或 oauth.json。",
+            "GitHub OAuth App の client ID が必要です。ログイン前に GITHUB_PIXEL_STUDIO_CLIENT_ID または oauth.json を設定してください。",
+            "Un client ID d’OAuth App GitHub est requis. Définissez GITHUB_PIXEL_STUDIO_CLIENT_ID ou oauth.json avant de vous connecter.",
+            "Требуется client ID GitHub OAuth App. Перед входом задайте GITHUB_PIXEL_STUDIO_CLIENT_ID или oauth.json.",
+        ),
+        (
+            "Enter this code at",
+            "请在以下页面输入此代码",
+            "次のページでこのコードを入力",
+            "Saisissez ce code sur",
+            "Введите этот код на",
+        ),
+        (
+            "Could not start GitHub sign-in.",
+            "无法开始 GitHub 登录。",
+            "GitHub ログインを開始できません。",
+            "Impossible de démarrer la connexion GitHub.",
+            "Не удалось начать вход через GitHub.",
+        ),
+        (
+            "Could not poll GitHub sign-in.",
+            "无法查询 GitHub 登录状态。",
+            "GitHub ログイン状態を確認できません。",
+            "Impossible de vérifier la connexion GitHub.",
+            "Не удалось проверить вход через GitHub.",
+        ),
+        (
+            "GitHub sign-in failed.",
+            "GitHub 登录失败。",
+            "GitHub ログインに失敗しました。",
+            "Échec de la connexion GitHub.",
+            "Не удалось войти через GitHub.",
+        ),
+        (
+            "The local backend returned an invalid login response.",
+            "本地后端返回了无效的登录响应。",
+            "ローカルバックエンドが無効なログイン応答を返しました。",
+            "Le service local a renvoyé une réponse de connexion invalide.",
+            "Локальный сервер вернул недопустимый ответ входа.",
+        ),
+        (
+            "Review the date distribution above. Generate a verified history, then publish it to GitHub from this window.",
+            "请先核对上方的日期分布。生成并校验历史后，即可在此窗口发布到 GitHub。",
+            "上の日付分布を確認してください。検証済みの履歴を生成し、このウィンドウから GitHub に公開できます。",
+            "Vérifiez la répartition des dates ci-dessus. Générez un historique vérifié, puis publiez-le sur GitHub depuis cette fenêtre.",
+            "Проверьте распределение дат выше. Создайте проверенную историю и опубликуйте её на GitHub из этого окна.",
+        ),
+        (
+            "Generate verified history",
+            "生成已校验的历史",
+            "検証済み履歴を生成",
+            "Générer l’historique vérifié",
+            "Создать проверенную историю",
+        ),
+        (
+            "Verified Git history is ready to publish.",
+            "已校验的 Git 历史可以发布。",
+            "検証済みの Git 履歴を公開できます。",
+            "L’historique Git vérifié est prêt à être publié.",
+            "Проверенная история Git готова к публикации.",
+        ),
+        (
+            "Could not read the generated history.",
+            "无法读取生成的历史。",
+            "生成した履歴を読み取れません。",
+            "Impossible de lire l’historique généré.",
+            "Не удалось прочитать созданную историю.",
+        ),
+        (
+            "Publish to GitHub",
+            "发布到 GitHub",
+            "GitHub に公開",
+            "Publier sur GitHub",
+            "Опубликовать на GitHub",
+        ),
+        (
+            "Target branch",
+            "目标分支",
+            "対象ブランチ",
+            "Branche cible",
+            "Целевая ветка",
+        ),
+        (
+            "Create a new repository",
+            "创建新仓库",
+            "新しいリポジトリを作成",
+            "Créer un nouveau dépôt",
+            "Создать новый репозиторий",
+        ),
+        (
+            "Repository name",
+            "仓库名称",
+            "リポジトリ名",
+            "Nom du dépôt",
+            "Имя репозитория",
+        ),
+        (
+            "GitHub repository name",
+            "GitHub 仓库名称",
+            "GitHub リポジトリ名",
+            "Nom du dépôt GitHub",
+            "Имя репозитория GitHub",
+        ),
+        (
+            "Private repository",
+            "私有仓库",
+            "プライベートリポジトリ",
+            "Dépôt privé",
+            "Закрытый репозиторий",
+        ),
+        (
+            "Load my repositories",
+            "加载我的仓库",
+            "自分のリポジトリを読み込む",
+            "Charger mes dépôts",
+            "Загрузить мои репозитории",
+        ),
+        (
+            "Choose a repository",
+            "选择仓库",
+            "リポジトリを選択",
+            "Choisir un dépôt",
+            "Выбрать репозиторий",
+        ),
+        (
+            "Push target",
+            "推送目标",
+            "プッシュ先",
+            "Cible de l’envoi",
+            "Цель отправки",
+        ),
+        (
+            "Confirm GitHub push",
+            "确认推送到 GitHub",
+            "GitHub へのプッシュを確認",
+            "Confirmer l’envoi vers GitHub",
+            "Подтвердить отправку на GitHub",
+        ),
+        (
+            "I confirm this push to the repository and branch shown above. The app will not force-push.",
+            "我确认推送到上方显示的仓库和分支。应用不会强制推送。",
+            "上記のリポジトリとブランチへのプッシュを確認します。アプリは強制プッシュしません。",
+            "Je confirme l’envoi vers le dépôt et la branche indiqués. L’application n’effectuera pas d’envoi forcé.",
+            "Я подтверждаю отправку в указанные репозиторий и ветку. Приложение не выполняет принудительную отправку.",
+        ),
+        (
+            "Push to GitHub",
+            "推送到 GitHub",
+            "GitHub にプッシュ",
+            "Pousser vers GitHub",
+            "Отправить на GitHub",
+        ),
+        (
+            "Git could not connect. The GitHub API cannot initialize an empty repository. Check your network or system proxy and retry with this existing repository.",
+            "Git 连接失败。GitHub API 无法初始化空仓库。请检查网络或系统代理，再选择这个已有仓库重试。",
+            "Git 接続に失敗しました。API で空のリポジトリは初期化できません。プロキシを確認し、既存のリポジトリとして再試行してください。",
+            "Connexion Git impossible. L’API ne peut pas initialiser un dépôt vide. Vérifiez le proxy et réessayez avec le dépôt existant.",
+            "Нет подключения Git. API не может создать первую ветку. Проверьте прокси и повторите с существующим репозиторием.",
+        ),
+        (
+            "Repository created. Retry using this existing repository.",
+            "仓库已创建。重试时请使用此已有仓库。",
+            "作成済みのリポジトリで再試行してください。",
+            "Dépôt créé. Réessayez avec ce dépôt existant.",
+            "Репозиторий создан. Повторите с этим существующим репозиторием.",
+        ),
+        (
+            "Git will retry network failures automatically, then check the GitHub API.",
+            "网络异常时会自动重试 Git，再尝试 GitHub API。",
+            "接続エラー時は Git を再試行し、次に GitHub API を試します。",
+            "Si la connexion échoue, nouvel essai Git puis GitHub API.",
+            "При сетевом сбое повторим Git, затем попробуем GitHub API.",
+        ),
+        (
+            "System proxy",
+            "系统代理",
+            "システムプロキシ",
+            "Proxy système",
+            "Системный прокси",
+        ),
+        (
+            "Pushing verified history to GitHub…",
+            "正在将已校验的历史推送到 GitHub…",
+            "検証済みの履歴を GitHub にプッシュしています…",
+            "Envoi de l’historique vérifié vers GitHub…",
+            "Отправка проверенной истории на GitHub…",
+        ),
+        (
+            "Could not encode publish request.",
+            "无法编码发布请求。",
+            "公開リクエストをエンコードできません。",
+            "Impossible d’encoder la demande de publication.",
+            "Не удалось закодировать запрос публикации.",
+        ),
+        (
+            "GitHub push failed.",
+            "推送到 GitHub 失败。",
+            "GitHub へのプッシュに失敗しました。",
+            "Échec de l’envoi vers GitHub.",
+            "Не удалось отправить на GitHub.",
+        ),
+        (
+            "Verified history pushed to GitHub.",
+            "已将校验后的历史推送到 GitHub。",
+            "検証済みの履歴を GitHub にプッシュしました。",
+            "L’historique vérifié a été poussé vers GitHub.",
+            "Проверенная история отправлена на GitHub.",
+        ),
     ];
     if language != Language::English
         && let Some((_, zh, ja, fr, ru)) = EXTRA.iter().find(|entry| entry.0 == key)
@@ -1147,6 +1476,66 @@ pub fn tr(language: Language, key: &str) -> String {
         (Language::Russian, "The backend returned a different calendar range.") => {
             "Сервер вернул другой диапазон календаря."
         }
+        (Language::Chinese, "Contribution mode") => "贡献合成方式",
+        (Language::Japanese, "Contribution mode") => "合成方法",
+        (Language::French, "Contribution mode") => "Mode de combinaison",
+        (Language::Russian, "Contribution mode") => "Режим совмещения",
+        (Language::Chinese, "Match target (fill gaps)") => "覆盖（补齐目标）",
+        (Language::Japanese, "Match target (fill gaps)") => "目標まで補う",
+        (Language::French, "Match target (fill gaps)") => "Compléter jusqu’à la cible",
+        (Language::Russian, "Match target (fill gaps)") => "Дополнить до цели",
+        (Language::Chinese, "Add to existing") => "叠加到原有贡献",
+        (Language::Japanese, "Add to existing") => "既存の貢献に加算",
+        (Language::French, "Add to existing") => "Ajouter aux contributions",
+        (Language::Russian, "Add to existing") => "Добавить к текущим",
+        (Language::Chinese, "Add only the shortfall. Darker days stay dark.") => {
+            "只补差额。已有贡献较多的格子不会变浅。"
+        }
+        (Language::Japanese, "Add only the shortfall. Darker days stay dark.") => {
+            "不足分のみ追加します。濃いマスは薄くなりません。"
+        }
+        (Language::French, "Add only the shortfall. Darker days stay dark.") => {
+            "Seul le manque est ajouté. Les cases plus foncées le restent."
+        }
+        (Language::Russian, "Add only the shortfall. Darker days stay dark.") => {
+            "Только недостающее количество. Тёмные клетки не станут светлее."
+        }
+        (
+            Language::Chinese,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => "按每个像素的完整数量新增，即使原格已很深。空白格不新增。",
+        (
+            Language::Japanese,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => "濃い日にもピクセルの全件数を追加します。空白は追加なし。",
+        (
+            Language::French,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => {
+            "Ajoute la valeur entière du pixel, même aux cases foncées. Une case vide ne change rien."
+        }
+        (
+            Language::Russian,
+            "Add the full pixel count, even on dark days. Blank pixels add nothing.",
+        ) => {
+            "Добавляется полное значение пикселя даже для тёмных клеток. Пустые ничего не добавляют."
+        }
+        (Language::Chinese, "Plan changed. Generate the history again.") => {
+            "计划已变更，请重新生成历史。"
+        }
+        (Language::Japanese, "Plan changed. Generate the history again.") => {
+            "計画が変わりました。履歴を再生成してください。"
+        }
+        (Language::French, "Plan changed. Generate the history again.") => {
+            "Plan modifié. Régénérez l’historique."
+        }
+        (Language::Russian, "Plan changed. Generate the history again.") => {
+            "План изменён. Создайте историю заново."
+        }
+        (Language::Chinese, "Artwork") => "图案",
+        (Language::Japanese, "Artwork") => "図案",
+        (Language::French, "Artwork") => "Dessin",
+        (Language::Russian, "Artwork") => "Рисунок",
         (Language::Chinese, "Planning model") => "计划模型",
         (Language::Japanese, "Planning model") => "計画モデル",
         (Language::French, "Planning model") => "Modèle de planification",
@@ -1706,7 +2095,7 @@ pub fn tr(language: Language, key: &str) -> String {
         (Language::French, "commits per day") => "commits par jour",
         (Language::Russian, "commits per day") => "коммитов в день",
         (Language::Chinese, "painted dates are after the snapshot date.") => {
-            "个绘制日期晚于快照日期。"
+            "个格子画在快照日期之后。请擦除这些格子，或等日期到来后刷新贡献。"
         }
         (Language::Japanese, "painted dates are after the snapshot date.") => {
             "件の日付がスナップショット日より後です。"
@@ -1764,7 +2153,7 @@ pub fn tr(language: Language, key: &str) -> String {
         (
             Language::Chinese,
             "dates exceed their desired level under this model. Existing contributions cannot be removed by additions.",
-        ) => "个日期在此模型下已超过目标等级。新增提交无法移除已有贡献。",
+        ) => "天的原有颜色预计比图案更深。补齐模式会保留这些天的贡献，不再新增提交。",
         (
             Language::Japanese,
             "dates exceed their desired level under this model. Existing contributions cannot be removed by additions.",
@@ -2470,6 +2859,9 @@ mod tests {
                 "Getting started",
                 "Drawing and saving artwork work without Git or a GitHub account.",
                 "Install Git 2.28 or newer and restart GitHub Pixel Studio.",
+                "Sign in with GitHub",
+                "Publish to GitHub",
+                "Push to GitHub",
             ] {
                 assert_ne!(tr(language, key), key, "{language:?}: {key}");
             }

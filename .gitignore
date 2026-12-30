@@ -1,4 +1,5 @@
 /target/
+/desktop/gen/schemas/
 /frontend/dist/
 /scripts/__pycache__/
 /target/portable-installer-payload/

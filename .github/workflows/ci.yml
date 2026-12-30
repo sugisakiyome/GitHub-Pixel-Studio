@@ -28,6 +28,11 @@ jobs:
       - name: Test the release helper scripts
         if: runner.os == 'Linux'
         run: python scripts/test_release_scripts.py
+      - name: Install Tauri Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
@@ -41,6 +46,9 @@ jobs:
           trunk build --release --locked --skip-version-check
       - run: cargo test -p pixel-studio-backend --features portable --locked
       - run: cargo clippy -p pixel-studio-backend --features portable --all-targets --locked -- -D warnings
+      - run: cargo clippy -p pixel-studio-backend --features desktop --all-targets --locked -- -D warnings
+      - run: cargo test -p pixel-studio-backend --features desktop --locked
+      - run: cargo clippy -p github-pixel-studio-desktop --all-targets --locked -- -D warnings
       - uses: actions/setup-node@v4
         if: runner.os == 'Linux'
         with:
@@ -61,3 +69,7 @@ jobs:
             throw "Packaged executable version '$reported' does not match workspace version $version."
           }
           python scripts/check_release_artifacts.py --dir target/portable
+      - name: Build the Windows desktop host
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: cargo build -p github-pixel-studio-desktop --release --locked --features embed

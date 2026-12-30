@@ -20,9 +20,28 @@ fn local_url(addr: SocketAddr) -> io::Result<String> {
     Ok(format!("http://{addr}"))
 }
 
+/// Open GitHub's device authorization page. Only the official HTTPS URL is allowed.
+pub fn open_github_device() -> io::Result<()> {
+    open_url("https://github.com/login/device")
+}
+
+fn open_url(url: &str) -> io::Result<()> {
+    if url != "https://github.com/login/device" {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Only the GitHub device login page can be opened.",
+        ));
+    }
+    spawn_url(url)
+}
+
 /// Open the studio's loopback URL in the system default browser without invoking a shell.
 pub fn open_browser(addr: SocketAddr) -> io::Result<()> {
     let url = local_url(addr)?;
+    spawn_url(&url)
+}
+
+fn spawn_url(url: &str) -> io::Result<()> {
     #[cfg(target_os = "windows")]
     let mut command = {
         // FileProtocolHandler dispatches HTTP URLs to the Windows URL association.

@@ -17,6 +17,7 @@ WORKSPACE_PACKAGES = (
     "contribution-core",
     "git-generator",
     "github-pixel-studio",
+    "github-pixel-studio-desktop",
     "image-processing",
     "pixel-core",
     "pixel-studio-backend",

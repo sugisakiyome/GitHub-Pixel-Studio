@@ -154,6 +154,17 @@ async function exercise({ send, evaluate }) {
       assert(await disabled(), 'Filling in author fields must not approve the plan');
       await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
       assert.equal(await disabled(), false);
+      for (const mode of ['add', 'target']) {
+        await evaluate(`{
+          const select = document.querySelector('#contribution-blend');
+          select.value = '${mode}';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }`);
+        await waitFor(disabled, 'changing contribution mode revokes approval');
+        assert.equal(await evaluate("document.querySelector('.plan-table th:nth-child(3)').textContent"), mode === 'add' ? 'Artwork' : 'Target');
+      }
+      await evaluate(`document.querySelector('[aria-label="Confirm repository generation"]').click()`);
+      assert.equal(await disabled(), false);
     } else {
       assert.equal(generationRequests, 0, 'Reviewing a plan must never start generation');
       const downloads = join(profile, 'downloads');
@@ -203,6 +214,13 @@ async function exercise({ send, evaluate }) {
       language.dispatchEvent(new Event('change', {bubbles: true}));
     }`);
     assert.equal(await evaluate("document.documentElement.lang"), code);
+    assert(await evaluate(`(() => {
+      const picker = document.querySelector('.language-picker select');
+      const label = picker.parentElement;
+      return getComputedStyle(picker).opacity === '0' && picker.options.length === 5 &&
+        label.querySelector('span').textContent === picker.getAttribute('aria-label') &&
+        document.elementFromPoint(label.getBoundingClientRect().x + 8, label.getBoundingClientRect().y + 12) === picker;
+    })()`), 'Language button label and click area: ' + code);
     assert.equal(await evaluate("document.querySelector('.tool span').textContent"), pencil);
     const previewDays = await evaluate("[...document.querySelectorAll('#contribution-preview text[x=\"4\"]')].map(e => e.textContent)");
     const editorDays = await evaluate("[...document.querySelectorAll('#editor-canvas text[x=\"7\"]')].map(e => e.textContent)");
@@ -218,7 +236,34 @@ async function exercise({ send, evaluate }) {
       assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), code + ' overflow at ' + width);
     }
   }
-  console.log('Passed editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
+  // Simulate a restored desktop sign-in without using real credentials.
+  await evaluate(`{
+    const original = window.fetch.bind(window);
+    window.fetch = (request, options) => {
+      const path = new URL(request.url || request, location.href).pathname;
+      if (path === '/api/github/status') return Promise.resolve(Response.json({
+        product:'GitHub Pixel Studio', version:'fixture', git_version:'2.51.0',
+        portable:false, desktop:true, configured:true, login:'fixture', client_id_configured:true
+      }));
+      return original(request,options);
+    };
+    document.querySelector('.github-launch').click();
+  }`);
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '2'"), 'restored login starts at calendar');
+  await evaluate("document.querySelector('.tour-track button:last-child').click()");
+  assert.equal(await evaluate("document.querySelector('.studio-tour').dataset.step"), '5');
+  await evaluate("document.querySelector('.tour-action').click()");
+  assert.equal(await evaluate("document.querySelector('.studio-tour').dataset.step"), '2');
+  await evaluate("document.querySelector('#studio-fetch').click()");
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '3'"), 'review plan tutorial');
+  await evaluate("document.querySelector('.tour-action').click()");
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '4'"), 'generation tutorial');
+  await evaluate("document.querySelector('.tour-dismiss').click()");
+  assert(await evaluate("!document.querySelector('.studio-tour')"));
+  await evaluate("document.querySelector('.environment-guide-toggle').click()");
+  assert(await evaluate("!!document.querySelector('.studio-tour')"));
+  assert.equal(generationRequests,1,'Tutorial cannot approve or generate');
+  console.log('Passed tutorial, editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
 }
 
 let session;

@@ -6,13 +6,15 @@ This repository ships a multi-stage `Dockerfile` and `docker-compose.yml` so you
 
 | Mode | Flag / env | Bind default | GitHub login | Git bundle export |
 | --- | --- | --- | --- | --- |
-| Local (desktop / portable) | *(default)* | `127.0.0.1:8090` | `gh` or `GITHUB_TOKEN` | Yes, when Git 2.28+ and credentials are available |
+| Local (browser / portable) | *(default)* | `127.0.0.1:8090` | `gh` or `GITHUB_TOKEN` | Yes, when Git 2.28+ and credentials are available |
 | Self-host | `--self-host` or `PIXEL_STUDIO_MODE=selfhost` | `0.0.0.0:8090` | `GITHUB_TOKEN` / `GH_TOKEN` at runtime | Yes, same requirements; Git is installed in the image |
 | Demo | `--demo` or `PIXEL_STUDIO_MODE=demo` | `0.0.0.0:8090` | Not required | Not available unless you also supply a token (compose demo does not) |
 
 The WASM editor (draw, layers, text/image/pattern tools, project JSON / PNG export, five languages) works in every mode. Contribution calendar sync and verified Git bundle export need a credential and Git 2.28+, which the self-host image provides when `GITHUB_TOKEN` is set.
 
 Local mode still refuses non-loopback binds. Self-host and demo allow public binds and accept same-origin API calls (including HTTPS origins behind a reverse proxy). Cross-site browser fetches are rejected.
+
+The Tauri desktop host always uses loopback. Its account and publish routes are unavailable to the browser and Docker hosts. Preserve the original Host header including its port when using a reverse proxy.
 
 ## Quick start
 
