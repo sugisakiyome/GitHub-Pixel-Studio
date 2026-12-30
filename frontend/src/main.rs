@@ -94,7 +94,7 @@ fn Header(
                 </button>
             </nav>
             <div class="file-actions">
-                <label class="language-picker"><span><T text="Language"/></span><select aria-label=move || tr(language.get(), "Language") prop:value=move || language.get().code() on:change=move |event| {
+                <label class="button secondary language-picker"><span aria-hidden="true"><T text="Language"/></span><select aria-label=move || tr(language.get(), "Language") prop:value=move || language.get().code() on:change=move |event| {
                     let value = event_target_value(&event);
                     let choice = Language::ALL.into_iter().find(|item| item.code() == value).unwrap_or(Language::English);
                     language.set(choice); save_language(choice);

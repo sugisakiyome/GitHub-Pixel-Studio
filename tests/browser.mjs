@@ -214,6 +214,13 @@ async function exercise({ send, evaluate }) {
       language.dispatchEvent(new Event('change', {bubbles: true}));
     }`);
     assert.equal(await evaluate("document.documentElement.lang"), code);
+    assert(await evaluate(`(() => {
+      const picker = document.querySelector('.language-picker select');
+      const label = picker.parentElement;
+      return getComputedStyle(picker).opacity === '0' && picker.options.length === 5 &&
+        label.querySelector('span').textContent === picker.getAttribute('aria-label') &&
+        document.elementFromPoint(label.getBoundingClientRect().x + 8, label.getBoundingClientRect().y + 12) === picker;
+    })()`), 'Language button label and click area: ' + code);
     assert.equal(await evaluate("document.querySelector('.tool span').textContent"), pencil);
     const previewDays = await evaluate("[...document.querySelectorAll('#contribution-preview text[x=\"4\"]')].map(e => e.textContent)");
     const editorDays = await evaluate("[...document.querySelectorAll('#editor-canvas text[x=\"7\"]')].map(e => e.textContent)");
