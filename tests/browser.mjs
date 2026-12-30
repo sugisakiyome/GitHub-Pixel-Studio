@@ -229,7 +229,34 @@ async function exercise({ send, evaluate }) {
       assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), code + ' overflow at ' + width);
     }
   }
-  console.log('Passed editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
+  // Simulate a restored desktop sign-in without using real credentials.
+  await evaluate(`{
+    const original = window.fetch.bind(window);
+    window.fetch = (request, options) => {
+      const path = new URL(request.url || request, location.href).pathname;
+      if (path === '/api/github/status') return Promise.resolve(Response.json({
+        product:'GitHub Pixel Studio', version:'fixture', git_version:'2.51.0',
+        portable:false, desktop:true, configured:true, login:'fixture', client_id_configured:true
+      }));
+      return original(request,options);
+    };
+    document.querySelector('.github-launch').click();
+  }`);
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '2'"), 'restored login starts at calendar');
+  await evaluate("document.querySelector('.tour-track button:last-child').click()");
+  assert.equal(await evaluate("document.querySelector('.studio-tour').dataset.step"), '5');
+  await evaluate("document.querySelector('.tour-action').click()");
+  assert.equal(await evaluate("document.querySelector('.studio-tour').dataset.step"), '2');
+  await evaluate("document.querySelector('#studio-fetch').click()");
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '3'"), 'review plan tutorial');
+  await evaluate("document.querySelector('.tour-action').click()");
+  await waitFor(() => evaluate("document.querySelector('.studio-tour')?.dataset.step === '4'"), 'generation tutorial');
+  await evaluate("document.querySelector('.tour-dismiss').click()");
+  assert(await evaluate("!document.querySelector('.studio-tour')"));
+  await evaluate("document.querySelector('.environment-guide-toggle').click()");
+  assert(await evaluate("!!document.querySelector('.studio-tour')"));
+  assert.equal(generationRequests,1,'Tutorial cannot approve or generate');
+  console.log('Passed tutorial, editing, preview, history, persistence, approval, bundle download, Git clone and mobile checks');
 }
 
 let session;

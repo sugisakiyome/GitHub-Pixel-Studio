@@ -377,3 +377,19 @@ body:has(.generator-dialog[open]) { overflow: hidden; }
     .github-dialog .generator-dialog-footer .button.primary { grid-column:1 / -1; width:100%; }
     .github-dialog .generator-dialog-footer button { white-space:normal; }
 }
+
+/* Desktop onboarding stays outside the two independent scrolling panes. */
+.studio-tour { flex:none; padding:12px 20px; background:#16232a; border-bottom:1px solid #365348; max-height:32dvh; overflow:auto; }
+.tour-nav,.tour-content,.tour-track {display:flex;align-items:center;gap:12px}
+.tour-nav {font-size:12px;color:#87e2a4;flex-wrap:wrap}
+.tour-track {gap:5px}
+.tour-track button {border-radius:5px;width:25px;height:24px;border:1px solid #455761;color:#adbfcd;background:#17202a;font:inherit;cursor:pointer}
+.tour-track .done {background:#204335;color:#99edb4;border-color:#397258}
+.tour-track .current,.tour-track button:hover {color:#0d2216;background:#81e2a2;border-color:#81e2a2;font-weight:700}
+.tour-dismiss {margin-left:auto;border:none;background:transparent;color:#bbcada;font-size:12px;cursor:pointer}
+.tour-dismiss:hover {text-decoration:underline}
+.tour-content {margin-top:8px;justify-content:space-between;font-size:14px}
+.tour-content p {margin:4px 0 0;color:#c0d0db;font-size:13px;line-height:1.5;max-width:80ch}
+.tour-content code {display:inline-block;margin-top:6px;background:#0c171e;padding:5px 10px;font-size:18px;letter-spacing:2px;color:#8df3ae;user-select:all}
+.tour-action {flex:none}
+@media(max-width:760px){.studio-tour{padding:10px 12px}.tour-content{align-items:flex-start;flex-direction:column;gap:6px}.tour-nav{gap:6px}.tour-track{order:3;width:100%}}

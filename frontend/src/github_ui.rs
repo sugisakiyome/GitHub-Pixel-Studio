@@ -17,6 +17,9 @@ use pixel_core::{Level, PixelArt, Point};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::{JsCast, JsValue};
 
+#[path = "tutorial.rs"]
+mod tutorial;
+const TOUR_KEY: &str = "github-pixel-studio.desktop-tour.v1";
 const GUIDE_KEY: &str = "github-pixel-studio.github-guide.v1";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -126,6 +129,8 @@ pub struct Integration {
     language: RwSignal<Language>,
     environment: RwSignal<Environment>,
     guide_open: RwSignal<bool>,
+    prepared: RwSignal<bool>,
+    reviewed: RwSignal<bool>,
     login_code: RwSignal<String>,
     login_uri: RwSignal<String>,
     login_status: RwSignal<String>,
@@ -152,6 +157,8 @@ impl Integration {
             login_code: RwSignal::new(String::new()),
             login_uri: RwSignal::new(String::new()),
             login_status: RwSignal::new(String::new()),
+            prepared: RwSignal::new(false),
+            reviewed: RwSignal::new(false),
             guide_open: RwSignal::new(
                 guide_storage()
                     .and_then(|storage| storage.get_item(GUIDE_KEY).ok().flatten())
@@ -176,6 +183,17 @@ impl Integration {
                 },
                 _ => Environment::Unavailable,
             };
+            let key = if matches!(&environment, Environment::Available(status) if status.desktop) {
+                TOUR_KEY
+            } else {
+                GUIDE_KEY
+            };
+            self.guide_open.set(
+                guide_storage()
+                    .and_then(|s| s.get_item(key).ok().flatten())
+                    .as_deref()
+                    != Some("collapsed"),
+            );
             self.environment.set(environment);
         });
     }
@@ -269,9 +287,10 @@ impl Integration {
             }
             .await;
             self.login_status.set(String::new());
+            self.login_code.set(String::new());
             match result {
                 Ok(()) => {
-                    self.login_code.set(String::new());
+                    self.error.set(String::new());
                     self.check_environment();
                 }
                 Err(error) => self.error.set(tr(self.language.get_untracked(), &error)),
@@ -281,7 +300,17 @@ impl Integration {
 
     fn logout(self) {
         leptos::task::spawn_local(async move {
-            let _ = Request::post("/api/github/logout").send().await;
+            if !matches!(Request::post("/api/github/logout").send().await,Ok(response) if response.ok())
+            {
+                self.error.set(tr(
+                    self.language.get_untracked(),
+                    "Sign-out failed. Please retry.",
+                ));
+                return;
+            }
+            self.request_id.update(|id| *id = id.wrapping_add(1));
+            self.loading.set(false);
+            self.error.set(String::new());
             self.snapshot.set(None);
             self.check_environment();
         });
@@ -291,7 +320,10 @@ impl Integration {
         let open = !self.guide_open.get_untracked();
         self.guide_open.set(open);
         if let Some(storage) = guide_storage() {
-            let _ = storage.set_item(GUIDE_KEY, if open { "expanded" } else { "collapsed" });
+            let _ = storage.set_item(
+                if self.desktop() { TOUR_KEY } else { GUIDE_KEY },
+                if open { "expanded" } else { "collapsed" },
+            );
         }
     }
 
@@ -313,6 +345,7 @@ impl Integration {
                 *id
             })
             .unwrap_or(0);
+        self.reviewed.set(false);
         self.loading.set(true);
         self.error.set(String::new());
         self.export_status.set(String::new());
@@ -322,7 +355,8 @@ impl Integration {
             let result=match Request::get(&url).send().await {
                 Ok(response) if response.ok() => response.json::<ContributionSnapshot>().await.map_err(|_| tr(self.language.get_untracked(), "The local backend returned an invalid calendar. Start the API server and retry.")),
                 Ok(response) => {
-                    let error=response.json::<ApiError>().await.ok().map(|error|error.message)
+                    if response.status()==401 && self.request_id.get_untracked()==id {self.check_environment();}
+ let error=response.json::<ApiError>().await.ok().map(|error|error.message)
                         .unwrap_or_else(||tr(self.language.get_untracked(), "The GitHub API backend is unavailable at this address. Start pixel-studio-backend with --use-gh and open its localhost URL."));
                     Err(error)
                 }
@@ -705,19 +739,10 @@ fn EnvironmentCard(state: Integration) -> impl IntoView {
                 on:click=move |_|state.toggle_guide()>
                 <span>{move||if state.guide_open.get(){"▾"}else{"▸"}}</span><T text="Getting started"/>
             </button>
-            <Show when=move||state.guide_open.get()>
+            <Show when=move||state.guide_open.get() && !state.desktop()>
                 <div class="environment-guide">
                     <p class="generator-note"><T text="Drawing and saving artwork work without Git or a GitHub account."/></p>
-                    {move||if state.desktop(){
-                        view!{
-                            <p class="generator-note"><T text="Sign in with GitHub inside this app. GitHub is the only sign-in method."/></p>
-                            <p class="generator-note"><T text="After you approve the plan, generate the commits, choose or create a repository, then confirm the push."/></p>
-                        }.into_any()
-                    }else{
-                        view!{
-                            <p class="generator-note"><T text="To read your contributions, sign in with GitHub CLI (gh auth login) and launch the local app with --use-gh, or set GITHUB_TOKEN before launch."/></p>
-                        }.into_any()
-                    }}
+                    <p class="generator-note"><T text="To read your contributions, sign in with GitHub CLI (gh auth login) and launch the local app with --use-gh, or set GITHUB_TOKEN before launch."/></p>
                     <p class="generator-note"><T text="For repository export, install Git 2.28 or newer and restart GitHub Pixel Studio."/></p>
                     <div class="environment-links">
                         <Show when=move||!state.desktop()>
@@ -756,7 +781,7 @@ fn AccountCard(state: Integration, calendar: Memo<Calendar>) -> impl IntoView {
             }}
             <p class="generator-note"><T text="Read-only access to the signed-in account. Visibility depends on the authorized credential."/></p>
             <Show when=move||state.desktop()>
-                <div class="desktop-login">
+                <div id="studio-login" class="desktop-login">
                     <Show when=move||!state.environment.with(Environment::can_fetch)>
                         <button class="button primary" aria-label=move||tr(language.get(),"Sign in with GitHub")
                             disabled=move||state.login_status.get()=="pending" || !matches!(state.environment.get(), Environment::Available(status) if status.client_id_configured)
@@ -777,7 +802,7 @@ fn AccountCard(state: Integration, calendar: Memo<Calendar>) -> impl IntoView {
                 </div>
             </Show>
             <EnvironmentCard state=state/>
-            <button class="button secondary integration-fetch" aria-label=move || tr(language.get(), "Fetch GitHub contributions")
+            <button id="studio-fetch" class="button secondary integration-fetch" aria-label=move || tr(language.get(), "Fetch GitHub contributions")
                 disabled=move||state.loading.get()||calendar.get().start().is_none()||!state.environment.with(Environment::can_fetch)
                 on:click=move |_|state.fetch(calendar.get_untracked())>
                 {move||tr(language.get(), if state.loading.get(){"Fetching…"}else if current_snapshot(state,&calendar.get()).is_some(){"Refresh contributions"}else{"Fetch contributions"})}
@@ -1006,6 +1031,7 @@ fn RepositoryExport(
     Effect::new(move |_| {
         let current = request.get();
         if !generation_id.get_untracked().is_empty() {
+            state.prepared.set(false);
             generation_id.set(String::new());
             push_confirmed.set(false);
             status.set("Plan changed. Generate the history again.".into());
@@ -1056,7 +1082,7 @@ fn RepositoryExport(
                                 return Err(tr(language.get_untracked(),"Plan changed. Generate the history again."));
                             }
                             push_confirmed.set(false);
-                            generation_id.set(prepared.generation_id);
+                            state.prepared.set(true);generation_id.set(prepared.generation_id);
                             generated_commits.set(prepared.commits);
                             owner.set(prepared.login);
                             return Ok(tr(language.get_untracked(), "Verified Git history is ready to publish."));
@@ -1072,7 +1098,7 @@ fn RepositoryExport(
             }>{move||tr(language.get(), if busy.get(){"Generating…"}else if state.desktop(){"Generate verified history"}else{"Generate & download bundle"})}</button>
             <p class="repository-export-status" role="status">{move||tr(language.get(), &status.get())}</p>
             <Show when=move||state.desktop() && !generation_id.get().is_empty()>
-                <div class="desktop-publish">
+                <div id="studio-publish" class="desktop-publish">
                     <h3><T text="Publish to GitHub"/></h3>
                     <p class="generator-note"><T text="Git will retry network failures automatically, then check the GitHub API."/></p>
                     <p class="generator-note">{move||format!("{} {} · {} {}", generated_commits.get(), tr(language.get(),"commits"), tr(language.get(),"Target branch"), "main")}</p>
@@ -1198,6 +1224,9 @@ pub fn GithubDialog(
                 }}</span></div>
             <div class="github-header-actions"><span class="live-indicator"><i></i><T text="Read-only"/></span><button class="icon-button" aria-label=move || tr(state.language.get(), "Close GitHub panel") on:click=move|_|state.open.set(false)>"×"</button></div>
             </header>
+            <Show when=move||state.open.get() && state.desktop() && state.guide_open.get()>
+                <tutorial::Tutorial state=state calendar=calendar/>
+            </Show>
             <div class="integration-layout">
                 <aside class="integration-controls">
                     <AccountCard state=state calendar=calendar/>
@@ -1252,8 +1281,8 @@ pub fn GithubDialog(
                 <span role="status">{move||{let message=state.export_status.get();if message.is_empty(){tr(state.language.get(),"Preview and download a plan before repository generation.")}else{tr(state.language.get(), &message)}}}</span>
                 <div><button class="button secondary" on:click=move|_|state.open.set(false)><T text="Close"/></button>
                     <button class="button secondary" aria-label=move || tr(state.language.get(), "Review repository export") on:click=move|_|{
-                        if let Some(export)=web_sys::window().and_then(|window|window.document()).and_then(|document|document.get_element_by_id("repository-export")){export.scroll_into_view();}
-                    }>"Export repository ↓"</button>
+                        state.reviewed.set(true);if let Some(export)=web_sys::window().and_then(|window|window.document()).and_then(|document|document.get_element_by_id("repository-export")){export.scroll_into_view();}
+                    }>{move||tr(state.language.get(),if state.desktop(){"Generate Git repository"}else{"Review repository export"})}" ↓"</button>
                     <button class="button primary" aria-label=move || tr(state.language.get(), "Download commit plan") disabled=move||!matches!(plan.get(),Ok(Some(_)))
                         on:click=move|_|{
                             if let Ok(Some(plan))=plan.get_untracked(){
