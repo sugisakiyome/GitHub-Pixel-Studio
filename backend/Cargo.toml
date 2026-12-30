@@ -7,7 +7,7 @@ license.workspace = true
 [features]
 embed = ["dep:flate2"]
 portable = ["embed"]
-desktop = ["dep:keyring", "dep:dirs"]
+desktop = ["dep:keyring", "dep:dirs", "reqwest/system-proxy"]
 
 [lib]
 name = "pixel_studio_backend"

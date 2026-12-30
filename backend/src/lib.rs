@@ -1668,6 +1668,23 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "requests a real GitHub device code, never authorizes an account"]
+    #[cfg(feature = "desktop")]
+    async fn desktop_device_login_connectivity() {
+        let id = std::env::var("GITHUB_PIXEL_STUDIO_CLIENT_ID").unwrap();
+        let state = AppState::desktop(
+            Arc::new(auth::MemoryTokenStore::new(None)),
+            Some(id.clone()),
+        )
+        .unwrap();
+        let session = auth::start_device_login(&state.0.client, &state.0.login_base, &id)
+            .await
+            .unwrap();
+        assert_eq!(session.verification_uri, "https://github.com/login/device");
+        assert!(!session.user_code.is_empty());
+    }
+
+    #[tokio::test]
     async fn publish_requires_explicit_confirmation_and_main_branch() {
         let store = Arc::new(auth::MemoryTokenStore::new(Some("token".into())));
         let state = AppState::desktop(store, Some("Iv1.public".into())).unwrap();
