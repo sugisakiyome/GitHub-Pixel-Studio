@@ -78,7 +78,7 @@ pub struct AppState(Arc<Inner>);
 struct Inner {
     mode: Mode,
     client: reqwest::Client,
-    token: StdMutex<Option<String>>,
+    token: StdMutex<Option<auth::Session>>,
     login: StdMutex<Option<String>>,
     cache: Mutex<Option<Cached>>,
     requests: Semaphore,
@@ -207,19 +207,21 @@ impl AppState {
     }
 
     pub fn server(token: Option<String>, mode: Mode) -> Result<Self, reqwest::Error> {
-        Self::build(token, mode, None, None)
+        Self::build(token.map(auth::Session::legacy), mode, None, None)
     }
 
     pub fn desktop(
         token_store: Arc<dyn auth::TokenStore>,
         client_id: Option<String>,
     ) -> Result<Self, reqwest::Error> {
-        let token = token_store.load();
+        let token = token_store
+            .load()
+            .and_then(|value| auth::Session::restore(value, client_id.as_deref()));
         Self::build(token, Mode::Local, Some(token_store), client_id)
     }
 
     fn build(
-        token: Option<String>,
+        token: Option<auth::Session>,
         mode: Mode,
         token_store: Option<Arc<dyn auth::TokenStore>>,
         client_id: Option<String>,
@@ -231,8 +233,8 @@ impl AppState {
             .build()?;
         Ok(Self(Arc::new(Inner {
             client,
+            login: StdMutex::new(token.as_ref().and_then(|saved| saved.login.clone())),
             token: StdMutex::new(token),
-            login: StdMutex::new(None),
             cache: Mutex::new(None),
             requests: Semaphore::new(2),
             generation: Arc::new(Semaphore::new(1)),
@@ -249,10 +251,15 @@ impl AppState {
     }
 
     fn token(&self) -> Option<String> {
-        self.0.token.lock().ok().and_then(|token| token.clone())
+        self.0
+            .token
+            .lock()
+            .ok()
+            .and_then(|token| token.as_ref().map(|s| s.access_token.clone()))
     }
 
-    fn set_session(&self, token: Option<String>, login: Option<String>) {
+    fn set_session(&self, token: Option<auth::Session>) {
+        let login = token.as_ref().and_then(|s| s.login.clone());
         if let Ok(mut current) = self.0.token.lock() {
             *current = token;
         }
@@ -264,6 +271,63 @@ impl AppState {
         }
         if let Ok(mut prepared) = self.0.prepared.try_lock() {
             *prepared = None;
+        }
+    }
+
+    fn save_session(&self, session: &auth::Session) -> Result<(), Failure> {
+        if let Some(store) = &self.0.token_store {
+            let data = serde_json::to_string(session).map_err(|_| {
+                Failure::new(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "token_store",
+                    "Could not encode GitHub credentials.",
+                )
+            })?;
+            store.save(&data).map_err(|error| {
+                Failure::new(StatusCode::INTERNAL_SERVER_ERROR, "token_store", &error)
+            })?;
+        }
+        Ok(())
+    }
+
+    // Serialize refresh, logout and device-flow completion. Refresh tokens rotate.
+    async fn renew(&self) -> Result<(), Failure> {
+        if !self.0.desktop {
+            return Ok(());
+        }
+        let _guard = self.0.device_login.lock().await;
+        let Some(saved) = self.0.token.lock().ok().and_then(|v| v.clone()) else {
+            return Ok(());
+        };
+        if !saved
+            .expires_at
+            .is_some_and(|t| t <= Utc::now().timestamp() + 30)
+        {
+            return Ok(());
+        }
+        match auth::refresh(&self.0.client, &self.0.login_base, &saved).await {
+            Ok(next) => {
+                let result = self.save_session(&next);
+                if let Ok(mut current) = self.0.token.lock() {
+                    *current = Some(next);
+                }
+                result
+            }
+            Err(auth::DeviceError::Expired | auth::DeviceError::Denied) => {
+                self.expire();
+                Err(FetchError::Unauthorized.into())
+            }
+            Err(_) => Err(Failure::new(
+                StatusCode::BAD_GATEWAY,
+                "github_unavailable",
+                "Could not refresh GitHub access. Check the connection and retry.",
+            )),
+        }
+    }
+    fn expire(&self) {
+        if let Some(store) = &self.0.token_store {
+            let _ = store.clear();
+            self.set_session(None);
         }
     }
 }
@@ -310,6 +374,7 @@ impl AppState {
 }
 
 async fn status(State(state): State<AppState>) -> impl IntoResponse {
+    let _ = state.renew().await;
     ([(header::CACHE_CONTROL, "no-store")], Json(state.status()))
 }
 
@@ -325,6 +390,7 @@ async fn calendar(
         )
     })?;
     let through = request.through(Utc::now().date_naive())?;
+    state.renew().await?;
     let token = state.token().ok_or_else(|| {
         Failure::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -358,7 +424,7 @@ async fn calendar(
             "A contribution request is already running. Retry shortly.",
         )
     })?;
-    let snapshot = github_api::fetch_at(
+    let fetched = github_api::fetch_at(
         &state.0.client,
         &format!("{}/graphql", state.0.api_base.trim_end_matches('/')),
         token,
@@ -366,7 +432,15 @@ async fn calendar(
         request.end,
         through,
     )
-    .await?;
+    .await;
+    let _guard = state.0.device_login.lock().await;
+    if state.token().as_deref() != Some(token) {
+        return Err(stale_plan());
+    }
+    if matches!(fetched, Err(FetchError::Unauthorized)) {
+        state.expire();
+    }
+    let snapshot = fetched?;
     *state.0.cache.lock().await = Some(Cached {
         start: request.start,
         end: request.end,
@@ -562,19 +636,24 @@ async fn login_poll(State(state): State<AppState>) -> Result<impl IntoResponse, 
     })?;
     match auth::poll_device_login(&state.0.client, &state.0.login_base, &client_id, &session).await
     {
-        Ok(token) => {
-            let login = publish::fetch_login(&state.0.client, &state.0.api_base, &token)
-                .await
-                .map_err(|error| {
-                    Failure::new(StatusCode::BAD_GATEWAY, error.code(), &error.message())
-                })?;
-            if let Some(store) = &state.0.token_store {
-                store.save(&token).map_err(|error| {
-                    Failure::new(StatusCode::INTERNAL_SERVER_ERROR, "token_store", &error)
-                })?;
+        Ok(mut token) => {
+            let login =
+                publish::fetch_login(&state.0.client, &state.0.api_base, &token.access_token)
+                    .await
+                    .map_err(|error| {
+                        Failure::new(StatusCode::BAD_GATEWAY, error.code(), &error.message())
+                    })?;
+            let mut pending = state.0.device_login.lock().await;
+            if pending
+                .as_ref()
+                .is_none_or(|s| s.device_code != session.device_code)
+            {
+                return Err(stale_plan());
             }
-            state.set_session(Some(token), Some(login.clone()));
-            *state.0.device_login.lock().await = None;
+            token.login = Some(login.clone());
+            state.save_session(&token)?;
+            state.set_session(Some(token));
+            *pending = None;
             Ok((
                 [(header::CACHE_CONTROL, "no-store")],
                 Json(LoginPoll {
@@ -627,13 +706,14 @@ async fn login_cancel(State(state): State<AppState>) -> Result<impl IntoResponse
 
 async fn logout(State(state): State<AppState>) -> Result<impl IntoResponse, Failure> {
     desktop_only(&state)?;
+    let mut pending = state.0.device_login.lock().await;
     if let Some(store) = &state.0.token_store {
         store.clear().map_err(|error| {
             Failure::new(StatusCode::INTERNAL_SERVER_ERROR, "token_store", &error)
         })?;
     }
-    state.set_session(None, None);
-    *state.0.device_login.lock().await = None;
+    state.set_session(None);
+    *pending = None;
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(serde_json::json!({ "status": "signed_out" })),
@@ -642,6 +722,7 @@ async fn logout(State(state): State<AppState>) -> Result<impl IntoResponse, Fail
 
 async fn list_repos(State(state): State<AppState>) -> Result<impl IntoResponse, Failure> {
     desktop_only(&state)?;
+    state.renew().await?;
     let token = state.token().ok_or_else(|| {
         Failure::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -676,6 +757,7 @@ async fn create_repo(
             "Expected a repository name and visibility.",
         )
     })?;
+    state.renew().await?;
     let token = state.token().ok_or_else(|| {
         Failure::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -736,6 +818,7 @@ async fn prepare(
             "Confirm the exact commit plan before generating a repository.",
         ));
     }
+    state.renew().await?;
     let token = state.token().ok_or_else(|| {
         Failure::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -868,6 +951,7 @@ async fn publish_repo(
             "The desktop app pushes only to the main branch.",
         ));
     }
+    state.renew().await?;
     let token = state.token().ok_or_else(|| {
         Failure::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -1489,6 +1573,87 @@ mod tests {
         assert_eq!(value["configured"], true);
         assert_eq!(value["client_id_configured"], false);
         assert!(!value.to_string().contains("desktop-secret-token"));
+    }
+
+    #[tokio::test]
+    async fn saved_session_restores_identity_and_logout_clears_it() {
+        let store = Arc::new(auth::MemoryTokenStore::new(None));
+        let state = AppState::desktop(store.clone(), Some("app".into())).unwrap();
+        let mut session = auth::Session::legacy("fake-access".into());
+        session.login = Some("artist".into());
+        session.client_id = Some("app".into());
+        session.refresh_token = Some("fake-refresh".into());
+        state.save_session(&session).unwrap();
+        drop(state);
+        let reopen = || AppState::desktop(store.clone(), Some("app".into())).unwrap();
+        let state = reopen();
+        assert_eq!(state.status().login.as_deref(), Some("artist"));
+        assert!(state.configured());
+        assert!(!state.status_json().unwrap().contains("fake-"));
+        assert!(
+            !AppState::desktop(store.clone(), Some("other".into()))
+                .unwrap()
+                .configured()
+        );
+        let _ = logout(State(state)).await.unwrap();
+        assert!(!reopen().configured());
+    }
+
+    #[tokio::test]
+    async fn refresh_rotates_once_survives_offline_and_clears_on_rejection() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let router=Router::new().route("/login/oauth/access_token",post(move |body:String|{
+            let counter=counter.clone();
+            async move{
+                assert!(body.contains("client_id=app&grant_type=refresh_token&refresh_token="));
+                assert!(!body.contains("client_secret"));
+                match counter.fetch_add(1,Ordering::SeqCst){
+                    0=>(StatusCode::SERVICE_UNAVAILABLE,Json(serde_json::json!({}))),
+                    1=>{
+                        assert!(body.ends_with("one"));
+                        (StatusCode::OK,Json(serde_json::json!({"access_token":"new","expires_in":3600,"refresh_token":"two"})))
+                    }
+                    _=>{
+                        assert!(body.ends_with("two"));
+                        (StatusCode::BAD_REQUEST,Json(serde_json::json!({"error":"bad_refresh_token"})))
+                    }
+                }
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let store = Arc::new(auth::MemoryTokenStore::new(None));
+        let reopen = || {
+            let mut state = AppState::desktop(store.clone(), Some("app".into())).unwrap();
+            Arc::get_mut(&mut state.0).unwrap().login_base = base.clone();
+            state
+        };
+        let mut saved = auth::Session::legacy("old".into());
+        saved.login = Some("artist".into());
+        saved.client_id = Some("app".into());
+        saved.refresh_token = Some("one".into());
+        saved.expires_at = Some(1);
+        reopen().save_session(&saved).unwrap();
+        assert!(reopen().renew().await.is_err());
+        let state = reopen();
+        assert_eq!(state.token().as_deref(), Some("old"));
+        let (a, b) = tokio::join!(state.renew(), state.renew());
+        a.unwrap();
+        b.unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        let state = reopen();
+        assert_eq!(state.token().as_deref(), Some("new"));
+        state.0.token.lock().unwrap().as_mut().unwrap().expires_at = Some(1);
+        assert_eq!(
+            state.renew().await.unwrap_err().status,
+            StatusCode::UNAUTHORIZED
+        );
+        assert!(!state.configured());
+        assert!(!reopen().configured());
+        server.abort();
     }
 
     #[tokio::test]

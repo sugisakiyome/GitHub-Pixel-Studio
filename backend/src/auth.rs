@@ -9,9 +9,9 @@ use std::{
 };
 
 const DEVICE_SCOPE: &str = "repo read:user";
-#[cfg(feature = "desktop")]
+#[cfg(all(feature = "desktop", windows))]
 const KEYRING_SERVICE: &str = "GitHub Pixel Studio";
-#[cfg(feature = "desktop")]
+#[cfg(all(feature = "desktop", windows))]
 const KEYRING_USER: &str = "github.com";
 
 #[derive(Clone, Debug, Serialize)]
@@ -89,7 +89,75 @@ fn default_interval() -> u64 {
 #[derive(Deserialize)]
 struct TokenResponse {
     access_token: Option<String>,
+    expires_in: Option<u64>,
+    refresh_token: Option<String>,
     error: Option<String>,
+}
+
+// Never derive Debug: this value includes both access and refresh credentials.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub access_token: String,
+    pub login: Option<String>,
+    pub client_id: Option<String>,
+    pub expires_at: Option<i64>,
+    pub refresh_token: Option<String>,
+}
+
+impl Session {
+    pub fn legacy(access_token: String) -> Self {
+        Self {
+            access_token,
+            login: None,
+            client_id: None,
+            expires_at: None,
+            refresh_token: None,
+        }
+    }
+    pub fn restore(value: String, client_id: Option<&str>) -> Option<Self> {
+        if value.trim().is_empty() {
+            return None;
+        }
+        if !value.trim_start().starts_with('{') {
+            return Some(Self::legacy(value));
+        }
+        let saved: Self = serde_json::from_str(&value).ok()?;
+        (!saved.access_token.trim().is_empty() && saved.client_id.as_deref() == client_id)
+            .then_some(saved)
+    }
+}
+
+pub async fn refresh(
+    client: &reqwest::Client,
+    base: &str,
+    session: &Session,
+) -> Result<Session, DeviceError> {
+    let id = session.client_id.as_deref().ok_or(DeviceError::Expired)?;
+    let refresh = session
+        .refresh_token
+        .as_deref()
+        .ok_or(DeviceError::Expired)?;
+    let response = client
+        .post(format!(
+            "{}/login/oauth/access_token",
+            base.trim_end_matches('/')
+        ))
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(format!(
+            "client_id={}&grant_type=refresh_token&refresh_token={}",
+            urlencoding_lite(id),
+            urlencoding_lite(refresh)
+        ))
+        .send()
+        .await
+        .map_err(|_| DeviceError::Unavailable)?;
+    if response.status().is_server_error() {
+        return Err(DeviceError::Unavailable);
+    }
+    let mut next = decode_token(response, id).await?;
+    next.login = session.login.clone();
+    Ok(next)
 }
 
 pub trait TokenStore: Send + Sync {
@@ -149,6 +217,7 @@ impl OsTokenStore {
 #[cfg(feature = "desktop")]
 impl TokenStore for OsTokenStore {
     fn load(&self) -> Option<String> {
+        #[cfg(windows)]
         if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
             && let Ok(token) = entry.get_password()
             && !token.trim().is_empty()
@@ -159,18 +228,31 @@ impl TokenStore for OsTokenStore {
     }
 
     fn save(&self, token: &str) -> Result<(), String> {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
-            && entry.set_password(token).is_ok()
+        #[cfg(windows)]
         {
-            let _ = fs::remove_file(&self.fallback);
-            return Ok(());
+            if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
+                && entry.set_password(token).is_ok()
+            {
+                let _ = fs::remove_file(&self.fallback);
+                return Ok(());
+            }
+            Err("Could not save the session to Windows Credential Manager.".into())
         }
+        #[cfg(not(windows))]
         write_restricted_file(&self.fallback, token)
     }
 
     fn clear(&self) -> Result<(), String> {
-        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER) {
-            let _ = entry.delete_credential();
+        #[cfg(windows)]
+        {
+            let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER)
+                .map_err(|_| "Cannot open Windows Credential Manager.")?;
+            if !matches!(
+                entry.delete_credential(),
+                Ok(()) | Err(keyring::Error::NoEntry)
+            ) {
+                return Err("Could not remove the saved GitHub session.".into());
+            }
         }
         match fs::remove_file(&self.fallback) {
             Ok(()) => Ok(()),
@@ -187,19 +269,28 @@ fn read_restricted_file(path: &Path) -> Option<String> {
     (!token.is_empty()).then(|| token.to_owned())
 }
 
-#[cfg(any(feature = "desktop", test))]
+#[cfg(any(all(feature = "desktop", not(windows)), test))]
 fn write_restricted_file(path: &Path, token: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    fs::write(path, token).map_err(|error| error.to_string())?;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).truncate(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    use std::io::Write;
+    let mut file = options.open(path).map_err(|error| error.to_string())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        file.set_permissions(fs::Permissions::from_mode(0o600))
             .map_err(|error| error.to_string())?;
     }
-    Ok(())
+    file.write_all(token.as_bytes())
+        .map_err(|error| error.to_string())
 }
 
 pub fn config_dir() -> PathBuf {
@@ -294,7 +385,7 @@ pub async fn poll_device_login(
     login_base: &str,
     client_id: &str,
     session: &DeviceSession,
-) -> Result<String, DeviceError> {
+) -> Result<Session, DeviceError> {
     if Instant::now() >= session.expires_at {
         return Err(DeviceError::Expired);
     }
@@ -317,17 +408,38 @@ pub async fn poll_device_login(
     if !response.status().is_success() {
         return Err(DeviceError::Unavailable);
     }
+    decode_token(response, client_id).await
+}
+
+async fn decode_token(
+    response: reqwest::Response,
+    client_id: &str,
+) -> Result<Session, DeviceError> {
+    let success = response.status().is_success();
     let body: TokenResponse = response
         .json()
         .await
         .map_err(|_| DeviceError::InvalidResponse)?;
-    if let Some(token) = body.access_token.filter(|token| !token.trim().is_empty()) {
-        return Ok(token);
+    if let Some(access_token) = body
+        .access_token
+        .filter(|token| success && !token.trim().is_empty())
+    {
+        return Ok(Session {
+            access_token,
+            client_id: Some(client_id.to_owned()),
+            login: None,
+            expires_at: body.expires_in.map(|n| {
+                chrono::Utc::now()
+                    .timestamp()
+                    .saturating_add(i64::try_from(n).unwrap_or(i64::MAX))
+            }),
+            refresh_token: body.refresh_token,
+        });
     }
     match body.error.as_deref() {
         Some("authorization_pending") => Err(DeviceError::Pending),
         Some("slow_down") => Err(DeviceError::SlowDown),
-        Some("expired_token") => Err(DeviceError::Expired),
+        Some("expired_token" | "bad_refresh_token") => Err(DeviceError::Expired),
         Some("access_denied") => Err(DeviceError::Denied),
         _ => Err(DeviceError::InvalidResponse),
     }
@@ -363,6 +475,30 @@ mod tests {
     use super::*;
     use axum::{Json, Router, routing::post};
     use serde_json::json;
+
+    #[test]
+    #[cfg(all(feature = "desktop", windows))]
+    #[ignore = "Creates and removes a disposable credential on Windows"]
+    fn windows_credential_survives_a_fresh_entry() {
+        let unique = format!(
+            "Pixel Studio isolated test {} {}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_micros()
+        );
+        let entry = || keyring::Entry::new(&unique, "fixture").unwrap();
+        assert!(matches!(
+            entry().get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+        entry().set_password("synthetic-fixture").unwrap();
+        let restored = entry().get_password();
+        entry().delete_credential().unwrap();
+        assert_eq!(restored.unwrap(), "synthetic-fixture");
+        assert!(matches!(
+            entry().get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+    }
 
     #[test]
     fn memory_store_round_trip_never_requires_project_files() {
@@ -432,7 +568,7 @@ mod tests {
         let token = poll_device_login(&client, &base, "Iv1.public", &session)
             .await
             .unwrap();
-        assert_eq!(token, "gho_fixture");
+        assert_eq!(token.access_token, "gho_fixture");
         server.abort();
     }
 }
